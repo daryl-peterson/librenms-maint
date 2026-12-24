@@ -2,7 +2,7 @@
     "name": "daryl-peterson/librenms-maint",
     "description": "LibreNMS plugin for processing and posting maintenance notices and tracking unfinished tasks.",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "authors": [
         {
             "name": "Daryl Peterson"

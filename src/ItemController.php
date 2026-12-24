@@ -5,6 +5,7 @@ namespace DRP\Maint;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Models\Device;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
@@ -29,8 +30,18 @@ final class ItemController
         $items = $this->items();
         $fields = $request->validate([
             'kind' => 'required|string|in:notice,todo',
+            'device_id' => 'exclude_unless:kind,todo|nullable|integer|min:1|max:4294967295',
             'message' => 'required|string|max:4000',
         ]);
+        if (isset($fields['device_id'])) {
+            $device = Device::find($fields['device_id']);
+            if (! $device || Gate::denies('view', $device)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'device_id' => __('Choose an available device or leave the field blank.'),
+                ]);
+            }
+        }
+
         $items->insert($fields + ['created_at' => now(), 'updated_at' => now()]);
 
         return redirect()->route('plugin.page', ['plugin' => PluginProvider::NAME]);

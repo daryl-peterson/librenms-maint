@@ -22,6 +22,8 @@ enum MaintenanceDatabase: string
     public const PATH = __DIR__ . '/../database/migrations';
     private const INITIAL = '2026_12_24_000001_create_maint_items_table';
 
+    private const DEVICE = '2026_12_24_000002_add_device_to_maint_items';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -48,7 +50,9 @@ enum MaintenanceDatabase: string
             $ran = $migrator->repositoryExists() ? $migrator->getRepository()->getRan() : [];
             $schema = Schema::connection(self::CONNECTION);
             $exists = $schema->hasTable('maint_items');
-            if (! in_array(self::INITIAL, $files, true) || $exists !== in_array(self::INITIAL, $ran, true)
+            if (! in_array(self::INITIAL, $files, true) || ! in_array(self::DEVICE, $files, true)
+                || ($exists && $schema->hasColumn('maint_items', 'device_id')) !== in_array(self::DEVICE, $ran, true)
+                || $exists !== in_array(self::INITIAL, $ran, true)
                 || ($exists && ! $schema->hasColumns('maint_items', self::COLUMNS))) {
                 return self::Inconsistent;
             }

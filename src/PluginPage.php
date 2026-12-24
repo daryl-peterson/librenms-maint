@@ -2,6 +2,7 @@
 
 namespace DRP\Maint;
 
+use App\Models\Device;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use LibreNMS\Interfaces\Plugins\Hooks\SinglePageHook;
@@ -20,10 +21,15 @@ final class PluginPage implements SinglePageHook
             ? DB::connection('maint')->table('maint_items')->whereNull('completed_at')->orderByDesc('id')->get()->groupBy('kind')
             : collect();
 
+        $ids = $items->get('todo', collect())->pluck('device_id')->filter()->unique();
+        $devices = $ids->isEmpty() ? collect() : Device::whereKey($ids->all())->get()
+            ->filter(fn (Device $device) => Gate::allows('view', $device))
+            ->pluck('hostname', 'device_id');
+
         return [
             'title' => __('Maintenance'),
             'content_view' => 'maint::plugin',
-            'settings' => ['databaseStatus' => $status, 'items' => $items],
+            'settings' => ['databaseStatus' => $status, 'items' => $items, 'devices' => $devices],
         ];
     }
 }

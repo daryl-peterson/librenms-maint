@@ -69,6 +69,7 @@ final class PluginTest extends TestCase
         $app->boot();
         $app['router']->get('plugin/{plugin}', fn () => 'Plugin')->name('plugin.page');
         $app['router']->get('plugin/settings/{plugin}', fn () => 'Settings')->name('plugin.settings');
+        $app["router"]->get("device/{device}", fn () => "Device")->name("device.overview");
         $app['router']->getRoutes()->refreshNameLookups();
         self::assertSame(':memory:', DB::connection('maint')->getDatabaseName());
     }
@@ -114,5 +115,41 @@ final class PluginTest extends TestCase
         self::assertFalse((new PluginPage)->authorize());
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         (new ItemController($this->plugins))->complete(1);
+    }
+
+    public function testDeviceTasks(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT)');
+        DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
+        $controller = new ItemController($this->plugins);
+        $post = fn ($kind) => $controller->store(Request::create('/', 'POST', [
+            'kind' => $kind, 'message' => 'Check fiber', 'device_id' => '17',
+        ]));
+        $post('notice');
+        $post('todo');
+        $items = DB::connection('maint')->table('maint_items');
+        self::assertNull((clone $items)->where('kind', 'notice')->value('device_id'));
+        self::assertSame(17, (clone $items)->where('kind', 'todo')->value('device_id'));
+        $html = $this->renderPage();
+        self::assertStringContainsString('edge.example', $html);
+        self::assertStringContainsString('/device/17', $html);
+        DB::table('devices')->delete();
+        self::assertStringContainsString('Device unavailable', $this->renderPage());
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $post('todo');
+    }
+
+    public function testUpgradeRetainsTasks(): void
+    {
+        $db = DB::connection('maint');
+        (require __DIR__ . '/../database/migrations/2026_12_24_000001_create_maint_items_table.php')->up();
+        $db->statement('CREATE TABLE maint_migrations (migration TEXT, batch INTEGER)');
+        $db->table('maint_migrations')->insert(['migration' => '2026_12_24_000001_create_maint_items_table', 'batch' => 1]);
+        $db->table('maint_items')->insert(['kind' => 'todo', 'message' => 'Original task']);
+        self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
+        self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
+        self::assertStringContainsString('Original task', $this->renderPage());
+        self::assertNull($db->table('maint_items')->first()->device_id);
     }
 }
