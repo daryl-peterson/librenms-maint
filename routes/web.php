@@ -1,0 +1,22 @@
+<?php
+
+use DRP\Maint\DatabaseUpgradeController;
+use DRP\Maint\SettingsController;
+use Illuminate\Support\Facades\Route;
+Route::middleware(['web', 'auth', 'can:plugin.admin'])
+    ->prefix('maint/database')
+    ->name('maint.database.')
+    ->group(function (): void {
+        Route::post('test', [DatabaseUpgradeController::class, 'check'])->name('test');
+        Route::post('upgrade', [DatabaseUpgradeController::class, 'upgrade'])->name('upgrade');
+        Route::post('credentials', [SettingsController::class, 'credentials'])->name('credentials');
+    });
+
+Route::middleware(['web', 'auth', 'can:plugin.admin'])
+    ->prefix('maint/items')
+    ->name('maint.items.')
+    ->controller(\DRP\Maint\ItemController::class)
+    ->group(function (): void {
+        Route::post('/', 'store')->name('store');
+        Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
+    });

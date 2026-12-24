@@ -1,5 +1,14 @@
-# librenms-maint
+# LibreNMS Maintenance
 
-A planned LibreNMS plugin for processing and posting maintenance notices and listing unfinished tasks.
+The Maintenance plugin lets LibreNMS plugin administrators post internal notices and track open to-dos. Closing a notice or completing a task retains the record with a completion timestamp. Notices appear only on the plugin page.
 
-This scaffold contains the Composer configuration. Run `composer install` with PHP 8.4 or later in the PHP 8 series. Place classes under `src/` in the `DRP\Maint` namespace.
+## Setup
+
+1. Install the package through the LibreNMS Composer project and enable `maint` in the plugin manager.
+2. Open **Maintenance → Database Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
+3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations` and `maint_items`. The database must already exist and the account needs permission to create tables and indexes.
+4. Open **Notices and to-dos**.
+
+## Development
+
+Run `composer install` then `composer test` with PHP 8.4 or 8.5 and PDO SQLite. Tests load dependencies from a LibreNMS checkout at `/opt/librenms` (override with `LIBRENMS_ROOT`) and use isolated in-memory databases.

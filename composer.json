@@ -3,7 +3,11 @@
     "description": "LibreNMS plugin for processing and posting maintenance notices and tracking unfinished tasks.",
     "type": "library",
     "license": "proprietary",
-    "authors": [{"name": "Daryl Peterson"}],
+    "authors": [
+        {
+            "name": "Daryl Peterson"
+        }
+    ],
     "require": {
         "php": "^8.4",
         "librenms/plugin-interfaces": "^1.0"
@@ -12,5 +16,19 @@
         "psr-4": {
             "DRP\\Maint\\": "src/"
         }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "DRP\\Maint\\PluginProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit --bootstrap vendor/autoload.php tests"
+    },
+    "require-dev": {
+        "ext-pdo_sqlite": "*",
+        "phpunit/phpunit": "^12.5"
     }
 }
