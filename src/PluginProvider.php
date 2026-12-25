@@ -37,6 +37,13 @@ final class PluginProvider extends ServiceProvider {
         $plugins->publishHook(self::NAME, SinglePageHook::class, PluginPage::class);
 
         DatabaseSettings::configure($plugins->getSettings(self::NAME));
+        $translator = $this->app['translator'];
+        $locale = $this->app->getLocale();
+        $translator->load('*', 'widgets', $locale);
+        $translator->addLines([
+            'widgets.maint-notices.title' => __('Active Maintenance Notices'),
+            'widgets.maint-todos.title' => __('Open To-Dos'),
+        ], $locale);
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'maint');
         $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');
     }

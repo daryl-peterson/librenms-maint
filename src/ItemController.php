@@ -30,7 +30,7 @@ final class ItemController
         $items = $this->items();
         $fields = $request->validate([
             'kind' => 'required|string|in:notice,todo',
-            'device_id' => 'exclude_unless:kind,todo|nullable|integer|min:1|max:4294967295',
+            'device_id' => 'nullable|integer|min:1|max:4294967295',
             'message' => 'required|string|max:4000',
         ]);
         if (isset($fields['device_id'])) {

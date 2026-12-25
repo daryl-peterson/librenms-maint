@@ -14,6 +14,13 @@
         @if (isset($errors) && $errors->any())
             <div class="alert alert-danger">{{ $errors->first() }}</div>
         @endif
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                for (const kind of ['notice', 'todo']) {
+                    init_select2('#maint-' + kind + '-device', 'device', {}, null, @js(__('Search devices')), {width: '100%'});
+                }
+            });
+        </script>
         <div class="row">
             @foreach (['notice' => 'Maintenance notices', 'todo' => 'Open to-dos'] as $kind => $label)
                 <div class="col-md-6">
@@ -24,42 +31,15 @@
                         <form class="panel-body" method="post" action="{{ route('maint.items.store') }}">
                             @csrf
                             <input type="hidden" name="kind" value="{{ $kind }}">
-                            @if ($kind === 'todo')
-                                <div class="form-group">
-                                    <label for="maint-device">{{ __('Device (optional)') }}</label>
-                                    <select id="maint-device" name="device_id" class="form-control"><option></option></select>
-                                </div>
-                                <script>
-                                    document.addEventListener('DOMContentLoaded', function () {
-                                        init_select2('#maint-device', 'device', {}, null, @js(__('Search devices')), {width: '100%'});
-                                    });
-                                </script>
-                            @endif
+                            <div class="form-group">
+                                <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
+                                <select id="maint-{{ $kind }}-device" name="device_id" class="form-control"><option></option></select>
+                            </div>
                             <label class="sr-only" for="maint-{{ $kind }}">{{ __($label) }}</label>
                             <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('kind') === $kind ? old('message') : '' }}</textarea>
                             <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ $kind === 'notice' ? __('Post notice') : __('Add to-do') }}</button>
                         </form>
-                        <ul class="list-group">
-                            @forelse ($items->get($kind, []) as $item)
-                                <li class="list-group-item">
-                                    @if ($kind === 'todo' && $item->device_id)
-                                        @if ($devices->has($item->device_id))
-                                            <a href="{{ route('device.overview', ['device' => $item->device_id]) }}">{{ $devices->get($item->device_id) }}</a>
-                                        @else
-                                            <small class="text-muted">{{ __('Device unavailable') }}</small>
-                                        @endif
-                                    @endif
-                                    <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
-                                    <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
-                                        @csrf
-                                        <small class="text-muted">{{ $item->created_at }}</small>
-                                        <button class="btn btn-default btn-xs" type="submit">{{ $kind === 'notice' ? __('Close notice') : __('Mark complete') }}</button>
-                                    </form>
-                                </li>
-                            @empty
-                                <li class="list-group-item text-muted">{{ $kind === 'notice' ? __('No active notices') : __('No open to-dos') }}</li>
-                            @endforelse
-                        </ul>
+                        @include('maint::items', ['manage' => true])
                     </section>
                 </div>
             @endforeach

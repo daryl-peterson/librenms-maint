@@ -3,6 +3,13 @@
 use DRP\Maint\DatabaseUpgradeController;
 use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware(['web', 'auth'])->prefix('ajax/dash')->name('widget.')
+    ->group(function (): void {
+        Route::post('maint-notices', \DRP\Maint\NoticeWidget::class)->name('maint-notices');
+        Route::post('maint-todos', \DRP\Maint\TodoWidget::class)->name('maint-todos');
+    });
+
 Route::middleware(['web', 'auth', 'can:plugin.admin'])
     ->prefix('maint/database')
     ->name('maint.database.')

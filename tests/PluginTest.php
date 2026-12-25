@@ -59,6 +59,7 @@ final class PluginTest extends TestCase
         $app['router']->get('plugin/{plugin}', fn () => 'Plugin')->name('plugin.page');
         $app['router']->get('plugin/settings/{plugin}', fn () => 'Settings')->name('plugin.settings');
         $app["router"]->get("device/{device}", fn () => "Device")->name("device.overview");
+        $app["router"]->get("alert-schedule", fn () => "Schedules")->name("alert-schedule.index");
         $app['router']->getRoutes()->refreshNameLookups();
         self::assertSame(':memory:', DB::connection('maint')->getDatabaseName());
     }
@@ -119,7 +120,7 @@ final class PluginTest extends TestCase
         $post('notice');
         $post('todo');
         $items = DB::connection('maint')->table('maint_items');
-        self::assertNull((clone $items)->where('kind', 'notice')->value('device_id'));
+        self::assertSame(17, (clone $items)->where('kind', 'notice')->value('device_id'));
         self::assertSame(17, (clone $items)->where('kind', 'todo')->value('device_id'));
         $html = $this->renderPage();
         self::assertStringContainsString('edge.example', $html);
@@ -213,5 +214,72 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('href="https://buymeacoffee.com/daryl.peterson"', $html);
             self::assertStringContainsString('alt="Buy Me a Coffee"', $html);
         }
+    }
+
+    public function testDashboardWidgets(): void
+    {
+        $widgets = \App\Http\Controllers\DashboardController::listWidgets();
+        self::assertSame('Active Maintenance Notices', $widgets['maint-notices']);
+        self::assertSame('Open To-Dos', $widgets['maint-todos']);
+        $notices = app(\DRP\Maint\NoticeWidget::class);
+        $todos = app(\DRP\Maint\TodoWidget::class);
+        self::assertStringContainsString('database settings', $notices->getView(request()));
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        foreach (['notice' => 'Fiber work', 'todo' => 'Check rack'] as $kind => $message) {
+            $controller->store(Request::create('/', 'POST', compact('kind', 'message')));
+        }
+        $html = $notices->getView(request())->render();
+        self::assertStringContainsString('Fiber work', $html);
+        self::assertStringContainsString('No device could be verified', $html);
+        self::assertStringNotContainsString('Check rack', $html);
+        self::assertStringNotContainsString('<form', $html);
+        $html = $todos->getView(request())->render();
+        self::assertStringContainsString('Check rack', $html);
+        self::assertStringNotContainsString('Fiber work', $html);
+        self::assertStringNotContainsString('Reminder', $html);
+        $controller->complete(1);
+        $controller->complete(2);
+        self::assertStringContainsString('No active notices', $notices->getView(request())->render());
+        self::assertStringContainsString('No open to-dos', $todos->getView(request())->render());
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $todos->getView(request());
+    }
+
+    public function testReminderTracksNativeMaintenanceStatus(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT, location_id INTEGER)');
+        DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
+        DB::statement('CREATE TABLE alert_schedule (schedule_id INTEGER PRIMARY KEY, start TEXT, end TEXT, behavior INTEGER, recurring INTEGER, recurring_day TEXT)');
+        DB::statement('CREATE TABLE alert_schedulables (schedule_id INTEGER, alert_schedulable_type TEXT, alert_schedulable_id INTEGER)');
+        DB::statement('CREATE TABLE locations (id INTEGER PRIMARY KEY)');
+        DB::statement('CREATE TABLE device_groups (id INTEGER PRIMARY KEY)');
+        (new ItemController($this->plugins))->store(Request::create('/', 'POST', [
+            'kind' => 'notice', 'message' => 'Upgrade', 'device_id' => 17,
+        ]));
+        $render = function () {
+            $this->app->forgetInstance(\LibreNMS\Cache\DeviceMaintenanceCache::class);
+
+            return app(\DRP\Maint\NoticeWidget::class)->getView(request())->render();
+        };
+        self::assertStringContainsString('No active maintenance window', $render());
+        DB::table('alert_schedule')->insert([
+            'schedule_id' => 1, 'start' => now('UTC')->subHour(), 'end' => now('UTC')->addHour(),
+            'behavior' => 1, 'recurring' => 0,
+        ]);
+        self::assertStringContainsString('No active maintenance window', $render());
+        DB::table('alert_schedulables')->insert([
+            'schedule_id' => 1, 'alert_schedulable_type' => (new \App\Models\Device)->getMorphClass(),
+            'alert_schedulable_id' => 17,
+        ]);
+        self::assertStringNotContainsString('Reminder', $render());
+        DB::table('alert_schedule')->update(['behavior' => 2]);
+        self::assertStringNotContainsString('Reminder', $render());
+        DB::table('alert_schedule')->update(['behavior' => 3]);
+        self::assertStringContainsString('still runs alerts', $render());
+        DB::table('alert_schedule')->update(['behavior' => 1, 'start' => now('UTC')->addMinutes(10)]);
+        self::assertStringContainsString('No active maintenance window', $render());
     }
 }
