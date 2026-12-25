@@ -203,16 +203,21 @@ final class PluginTest extends TestCase
             json_decode(DB::table('plugins')->value('settings'), true));
     }
 
-    public function testAuthorAndFundingOnBothPages(): void
+    public function testAuthorAndFundingOnlyOnPluginPage(): void
     {
         $settings = (new PluginSettings)->handle();
-        foreach ([$this->renderPage(), view($settings['content_view'], $settings['settings'])->render()] as $html) {
-            self::assertStringContainsString('href="https://github.com/daryl-peterson">Daryl Peterson</a>', $html);
-            self::assertStringContainsString('v' . PluginProvider::VERSION, $html);
-            self::assertStringContainsString('href="https://github.com/daryl-peterson/librenms-maint"', $html);
-            self::assertStringContainsString('href="https://github.com/sponsors/daryl-peterson"', $html);
-            self::assertStringContainsString('href="https://buymeacoffee.com/daryl.peterson"', $html);
-            self::assertStringContainsString('alt="Buy Me a Coffee"', $html);
+        $page = $this->renderPage();
+        $settingsHtml = view($settings['content_view'], $settings['settings'])->render();
+        foreach ([
+            'Daryl Peterson',
+            'v' . PluginProvider::VERSION,
+            'https://github.com/daryl-peterson/librenms-maint',
+            'https://github.com/sponsors/daryl-peterson',
+            'https://buymeacoffee.com/daryl.peterson',
+            'alt="Buy Me a Coffee"',
+        ] as $detail) {
+            self::assertStringContainsString($detail, $page);
+            self::assertStringNotContainsString($detail, $settingsHtml);
         }
     }
 
