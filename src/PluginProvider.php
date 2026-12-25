@@ -9,7 +9,7 @@ use LibreNMS\Interfaces\Plugins\Hooks\SinglePageHook;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class PluginProvider extends ServiceProvider {
-    public const NAME = 'maint';
+    public const NAME = 'librenms-maint';
     public const VERSION = '0.2.0';
 
     public function register(): void

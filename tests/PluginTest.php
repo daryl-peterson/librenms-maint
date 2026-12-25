@@ -83,6 +83,7 @@ final class PluginTest extends TestCase
 
     public function testDatabaseSetup(): void
     {
+        self::assertStringContainsString("/plugin/settings/librenms-maint", $this->renderPage());
         self::assertStringContainsString('Open Database Settings', $this->renderPage());
         $settings = (new PluginSettings)->handle();
         self::assertStringContainsString('Run Database Upgrade', view($settings['content_view'], $settings['settings'])->render());

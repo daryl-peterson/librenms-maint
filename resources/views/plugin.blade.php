@@ -8,7 +8,7 @@
     </section>
     @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
         <div class="alert alert-warning">{{ __($databaseStatus->value) }}
-            <a class="alert-link" href="{{ route('plugin.settings', ['plugin' => 'maint']) }}">{{ __('Open Database Settings') }}</a>
+            <a class="alert-link" href="{{ route('plugin.settings', ['plugin' => \DRP\Maint\PluginProvider::NAME]) }}">{{ __('Open Database Settings') }}</a>
         </div>
     @else
         @if (isset($errors) && $errors->any())
