@@ -4,7 +4,7 @@ The Maintenance plugin lets LibreNMS plugin administrators post internal notices
 
 ## Setup
 
-1. Install the package through the LibreNMS Composer project and enable `librenms-maint` in the plugin manager.
+1. Install the package through the LibreNMS Composer project and enable `maintenance-todos` in the plugin manager.
 2. Open **Maintenance → Database Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
 3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations` and `maint_items`. The database must already exist and the account needs permission to create tables and indexes.
 4. Open **Notices and to-dos**. Search for a device before adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
