@@ -1,11 +1,12 @@
 <div class="container-fluid">
-    <section class="panel panel-default">
-        <div class="panel-heading">@include('maint::navigation')</div>
-        <div class="panel-body">
-            {{ __('Post maintenance notices and track unfinished work here.') }}
+    <div class="row">
+        <div class="col-xs-12 col-lg-6">
+            <section class="panel panel-default">
+                <div class="panel-heading">@include('maint::navigation', ['current' => 'plugin.page'])</div>
+                @include('maint::author')
+            </section>
         </div>
-        @include('maint::author')
-    </section>
+    </div>
     @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
         <div class="alert alert-warning">{{ __($databaseStatus->value) }}
             <a class="alert-link" href="{{ route('plugin.settings', ['plugin' => \DRP\Maint\PluginProvider::NAME]) }}">{{ __('Open Database Settings') }}</a>
