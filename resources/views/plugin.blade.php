@@ -2,9 +2,9 @@
     <section class="panel panel-default">
         <div class="panel-heading">@include('maint::navigation')</div>
         <div class="panel-body">
-            <span class="pull-right text-muted">Daryl Peterson · v{{ \DRP\Maint\PluginProvider::VERSION }}</span>
             {{ __('Post maintenance notices and track unfinished work here.') }}
         </div>
+        @include('maint::author')
     </section>
     @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
         <div class="alert alert-warning">{{ __($databaseStatus->value) }}

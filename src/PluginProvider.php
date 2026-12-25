@@ -12,6 +12,20 @@ final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
     public const VERSION = '0.0.1';
 
+    public static function projectInfo(): array
+    {
+        $package = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true, flags: JSON_THROW_ON_ERROR);
+        $funding = array_column($package['funding'], 'url', 'type');
+
+        return [
+            'author' => $package['authors'][0],
+            'sourceUrl' => $package['homepage'],
+            'coffeeUrl' => $funding['other'],
+            'sponsorUrl' => $funding['github'],
+            'version' => self::VERSION,
+        ];
+    }
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . '/../config/maint.php', 'maint');

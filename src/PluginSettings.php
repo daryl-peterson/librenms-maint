@@ -18,7 +18,7 @@ final class PluginSettings implements SettingsHook
         return [
             'title' => __('Maintenance'),
             'content_view' => 'maint::settings',
-            'settings' => [
+            'settings' => PluginProvider::projectInfo() + [
                 'databaseFields' => DatabaseSettings::display(),
                 'hasDatabaseAuth' => isset($settings['database_auth']),
                 'databaseStatus' => MaintenanceDatabase::status(),

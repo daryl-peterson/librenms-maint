@@ -5,7 +5,8 @@
     "license": "MIT",
     "authors": [
         {
-            "name": "Daryl Peterson"
+            "name": "Daryl Peterson",
+            "homepage": "https://github.com/daryl-peterson"
         }
     ],
     "require": {
@@ -34,5 +35,16 @@
     "require-dev": {
         "ext-pdo_sqlite": "*",
         "phpunit/phpunit": "^12.5"
-    }
+    },
+    "homepage": "https://github.com/daryl-peterson/librenms-maint",
+    "funding": [
+        {
+            "type": "github",
+            "url": "https://github.com/sponsors/daryl-peterson"
+        },
+        {
+            "type": "other",
+            "url": "https://buymeacoffee.com/daryl.peterson"
+        }
+    ]
 }

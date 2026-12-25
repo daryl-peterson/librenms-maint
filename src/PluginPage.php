@@ -29,7 +29,7 @@ final class PluginPage implements SinglePageHook
         return [
             'title' => __('Maintenance'),
             'content_view' => 'maint::plugin',
-            'settings' => ['databaseStatus' => $status, 'items' => $items, 'devices' => $devices],
+            'settings' => PluginProvider::projectInfo() + ['databaseStatus' => $status, 'items' => $items, 'devices' => $devices],
         ];
     }
 }

@@ -2,5 +2,6 @@
     <section class="panel panel-default">
         <div class="panel-heading">@include('maint::navigation')</div>
         <div class="panel-body">@include('maint::database')</div>
+        @include('maint::author')
     </section>
 </div>

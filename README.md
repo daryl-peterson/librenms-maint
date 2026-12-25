@@ -1,5 +1,9 @@
 # LibreNMS Maintenance
 
+By [Daryl Peterson](https://github.com/daryl-peterson)
+
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/daryl-peterson) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/daryl.peterson)
+
 The Maintenance plugin lets LibreNMS plugin administrators post internal notices and track open to-dos. Closing a notice or completing a task retains the record with a completion timestamp. Notices appear only on the plugin page.
 
 ## Setup

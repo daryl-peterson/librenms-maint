@@ -201,4 +201,17 @@ final class PluginTest extends TestCase
         self::assertSame(['other' => true, 'database_auth' => 'encrypted'],
             json_decode(DB::table('plugins')->value('settings'), true));
     }
+
+    public function testAuthorAndFundingOnBothPages(): void
+    {
+        $settings = (new PluginSettings)->handle();
+        foreach ([$this->renderPage(), view($settings['content_view'], $settings['settings'])->render()] as $html) {
+            self::assertStringContainsString('href="https://github.com/daryl-peterson">Daryl Peterson</a>', $html);
+            self::assertStringContainsString('v' . PluginProvider::VERSION, $html);
+            self::assertStringContainsString('href="https://github.com/daryl-peterson/librenms-maint"', $html);
+            self::assertStringContainsString('href="https://github.com/sponsors/daryl-peterson"', $html);
+            self::assertStringContainsString('href="https://buymeacoffee.com/daryl.peterson"', $html);
+            self::assertStringContainsString('alt="Buy Me a Coffee"', $html);
+        }
+    }
 }
