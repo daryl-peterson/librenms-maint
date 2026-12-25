@@ -14,3 +14,9 @@ Existing installations should run **Run Database Upgrade** to add the optional d
 ## Development
 
 Run `composer install` then `composer test` with PHP 8.4 or 8.5 and PDO SQLite. Tests load dependencies from a LibreNMS checkout at `/opt/librenms` (override with `LIBRENMS_ROOT`) and use isolated in-memory databases.
+
+### Test coverage
+
+Run `composer test` for the full suite or `vendor/bin/phpunit --bootstrap tests/bootstrap.php tests/Unit` for unit tests alone.
+
+Run `composer coverage` with PCOV enabled for PHP CLI. The runner also accepts a matching local extension at `vendor/pcov.so`. It measures all PHP files under `src/`, writes `.coverage/clover.xml` and fails below 80% line coverage. Views and database migrations are exercised by the integration tests but excluded from that percentage.

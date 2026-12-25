@@ -2,6 +2,7 @@
 
 namespace DRP\Maint\Tests;
 
+use DRP\Maint\{DatabaseSettings, DatabaseUpgradeController, PluginMenu, SettingsController};
 use App\Models\User;
 use DRP\Maint\{PluginProvider, PluginPage, PluginSettings, MaintenanceDatabase, ItemController};
 use Illuminate\Config\Repository;
@@ -18,18 +19,6 @@ final class PluginTest extends TestCase
     private PluginManagerInterface $plugins;
     private User $user;
     private bool $allowed = true;
-
-    public static function setUpBeforeClass(): void
-    {
-        // Use real LibreNMS models, but never bootstrap its application or read its .env.
-        $root = getenv('LIBRENMS_ROOT') ?: '/opt/librenms';
-        if (! is_file($root . '/vendor/autoload.php')) {
-            self::fail('Set LIBRENMS_ROOT to a LibreNMS checkout with Composer dependencies installed.');
-        }
-        $loader = require $root . '/vendor/autoload.php';
-        $loader->unregister();
-        $loader->register(false); // Prefer the plugin under test over installed releases.
-    }
 
     protected function setUp(): void
     {
@@ -152,5 +141,64 @@ final class PluginTest extends TestCase
         self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
         self::assertStringContainsString('Original task', $this->renderPage());
         self::assertNull($db->table('maint_items')->first()->device_id);
+    }
+
+    public function testMenuAndSettingsRequireAdministrator(): void
+    {
+        $menu = new PluginMenu();
+        $settings = new PluginSettings();
+        self::assertTrue($menu->authorize());
+        self::assertTrue($settings->authorize());
+        [$view, $data] = $menu->handle(PluginProvider::NAME);
+        self::assertStringContainsString('/plugin/maintenance-todos', view($view, $data)->render());
+        $this->allowed = false;
+        self::assertFalse($menu->authorize());
+        self::assertFalse($settings->authorize());
+    }
+
+    public function testMigrationCheckIsReadOnlyAndUpgradeReportsSuccess(): void
+    {
+        $controller = new DatabaseUpgradeController($this->plugins);
+        $response = $controller->check();
+        self::assertSame(route('plugin.settings', ['plugin' => PluginProvider::NAME]), $response->getTargetUrl());
+        self::assertStringContainsString(MaintenanceDatabase::Pending->value, session('maint_error'));
+        self::assertFalse(DB::connection('maint')->getSchemaBuilder()->hasTable('maint_migrations'));
+        $controller->upgrade();
+        self::assertStringContainsString(MaintenanceDatabase::Ready->value, session('maint_success'));
+        self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::status());
+    }
+
+    public function testMissingDatabaseAndConcurrentUpgrade(): void
+    {
+        $lock = \Illuminate\Support\Facades\Cache::lock('maint:database-upgrade', 60);
+        self::assertTrue($lock->get());
+        try {
+            self::assertSame(MaintenanceDatabase::Busy, MaintenanceDatabase::upgrade());
+        } finally {
+            $lock->release();
+        }
+        config(['database.connections.maint.database' => '']);
+        self::assertSame(MaintenanceDatabase::Missing, MaintenanceDatabase::upgrade());
+    }
+
+    public function testFailedProbeDiscardsTemporaryCredentials(): void
+    {
+        config(['maint.connection.driver' => 'invalid-test-driver']);
+        (new SettingsController($this->plugins))->credentials(Request::create('/', 'POST', [
+            'host' => 'localhost', 'port' => 3306, 'database' => 'plugins',
+            'username' => 'operator', 'password' => 'private',
+        ]));
+        self::assertNull(config('database.connections.maint_probe'));
+        self::assertStringContainsString('Existing settings were kept', session('maint_error'));
+        self::assertStringNotContainsString('private', session('maint_error'));
+    }
+
+    public function testSavingSettingsPreservesOtherKeys(): void
+    {
+        DB::statement('CREATE TABLE plugins (plugin_id INTEGER PRIMARY KEY, version INTEGER, plugin_name TEXT, settings TEXT)');
+        DB::table('plugins')->insert(['version' => 2, 'plugin_name' => PluginProvider::NAME, 'settings' => '{"other":true}']);
+        DatabaseSettings::save(['database_auth' => 'encrypted']);
+        self::assertSame(['other' => true, 'database_auth' => 'encrypted'],
+            json_decode(DB::table('plugins')->value('settings'), true));
     }
 }

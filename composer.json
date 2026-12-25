@@ -25,7 +25,11 @@
         }
     },
     "scripts": {
-        "test": "phpunit --bootstrap vendor/autoload.php tests"
+        "test": "phpunit --bootstrap tests/bootstrap.php tests",
+        "coverage": [
+            "@php scripts/coverage.php",
+            "@php scripts/check-coverage.php"
+        ]
     },
     "require-dev": {
         "ext-pdo_sqlite": "*",
