@@ -64,11 +64,61 @@ final class ItemController
     public function store(Request $request): RedirectResponse
     {
         $items = $this->items();
-        $fields = $request->validate([
-            'kind' => 'required|string|in:notice,todo',
+        $fields = $this->validatedFields($request);
+        $items->insert($fields + ['created_at' => now(), 'updated_at' => now()]);
+
+        return redirect()->route('maint.items.' . $fields['kind']);
+    }
+
+    public function edit(Request $request, int $id): View
+    {
+        $item = $this->items()->where('id', $id)->whereNull('completed_at')->first();
+        abort_unless($item, 404);
+
+        $selected = $request->old('device_id', $item->device_id);
+        $deviceId = filter_var($selected, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $device = $deviceId ? Device::find($deviceId) : null;
+        $hostname = $device && Gate::allows('view', $device) ? $device->hostname : null;
+
+        return view('maint::management', [
+            'databaseStatus' => MaintenanceDatabase::Ready,
+            'editing' => $item,
+            'kind' => $item->kind,
+            'label' => $item->kind === 'notice' ? 'Edit maintenance notice' : 'Edit to-do',
+            'selectedId' => $hostname ? $deviceId : null,
+            'selectedName' => $hostname,
+            'keepDevice' => $selected === 'keep' || ($deviceId && ! $hostname && $deviceId === (int) $item->device_id),
+        ]);
+    }
+
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $items = $this->items();
+        $kind = $items->getConnection()->transaction(function () use ($items, $request, $id) {
+            $query = $items->where('id', $id)->whereNull('completed_at');
+            $item = (clone $query)->lockForUpdate()->first();
+            abort_unless($item, 404);
+            $fields = $this->validatedFields($request, true);
+            $query->update($fields + ['updated_at' => now()]);
+
+            return $item->kind;
+        });
+
+        return redirect()->route('maint.items.' . $kind);
+    }
+
+    private function validatedFields(Request $request, bool $editing = false): array
+    {
+        $rules = [
             'device_id' => 'nullable|integer|min:1|max:4294967295',
             'message' => 'required|string|max:4000',
-        ]);
+        ];
+        if (! $editing) {
+            $rules['kind'] = 'required|string|in:notice,todo';
+        } elseif ($request->input('device_id') === 'keep') {
+            unset($rules['device_id']);
+        }
+        $fields = $request->validate($rules);
         if (isset($fields['device_id'])) {
             $device = Device::find($fields['device_id']);
             if (! $device || Gate::denies('view', $device)) {
@@ -78,9 +128,7 @@ final class ItemController
             }
         }
 
-        $items->insert($fields + ['created_at' => now(), 'updated_at' => now()]);
-
-        return redirect()->route('maint.items.' . $fields['kind']);
+        return $fields;
     }
 
     public function complete(int $id): RedirectResponse

@@ -27,6 +27,8 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
         Route::get('notices', 'index')->defaults('kind', 'notice')->name('notice');
         Route::get('todos', 'index')->defaults('kind', 'todo')->name('todo');
         Route::get('history', 'history')->name('history');
+        Route::get('{id}/edit', 'edit')->whereNumber('id')->name('edit');
+        Route::patch('{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/', 'store')->name('store');
         Route::post('{id}/reopen', 'reopen')->whereNumber('id')->name('reopen');
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');

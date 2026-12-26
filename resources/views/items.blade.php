@@ -7,6 +7,7 @@
                 <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
                     @csrf
                     <small class="text-muted">{{ $item->created_at }}</small>
+                    <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}">{{ __('Edit') }}</a>
                     <button class="btn btn-default btn-xs" type="submit">{{ $kind === 'notice' ? __('Close notice') : __('Mark complete') }}</button>
                 </form>
             @else

@@ -398,4 +398,63 @@ final class PluginTest extends TestCase
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         (new ItemController($this->plugins))->reopen(1);
     }
+
+    public function testEditingActiveItemsAndChangingDevice(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT)');
+        DB::table('devices')->insert([
+            ['device_id' => 17, 'hostname' => 'edge.example'],
+            ['device_id' => 18, 'hostname' => 'core.example'],
+        ]);
+        $controller = new ItemController($this->plugins);
+        foreach (['notice', 'todo'] as $kind) {
+            $id = DB::connection('maint')->table('maint_items')->insertGetId([
+                'kind' => $kind, 'message' => '<original>', 'device_id' => 17, 'created_at' => '2025-01-01 00:00:00',
+            ]);
+            $url = route('maint.items.edit', $id);
+            self::assertStringContainsString($url, $this->renderItems($kind));
+            $html = $this->app['router']->getRoutes()->match(Request::create($url))->run()->render();
+            self::assertStringContainsString('&lt;original&gt;', $html);
+            self::assertStringContainsString('value="17" selected>edge.example', $html);
+            self::assertStringContainsString('Save changes', $html);
+            self::assertStringContainsString('Cancel', $html);
+            $update = Request::create(route('maint.items.update', $id), 'PATCH', [
+                'message' => "Updated $kind", 'device_id' => 18, 'kind' => 'invalid',
+            ]);
+            $this->app->instance('request', $update);
+            $response = $this->app['router']->getRoutes()->match($update)->run();
+            self::assertSame(route('maint.items.' . $kind), $response->getTargetUrl());
+            $row = DB::connection('maint')->table('maint_items')->find($id);
+            self::assertSame("Updated $kind", $row->message);
+            self::assertSame(18, $row->device_id);
+            self::assertSame('2025-01-01 00:00:00', $row->created_at);
+            $controller->update(Request::create('/', 'PATCH', ['message' => 'General', 'device_id' => null]), $id);
+            self::assertNull(DB::connection('maint')->table('maint_items')->find($id)->device_id);
+        }
+        self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
+    }
+
+    public function testClosedItemCannotBeChangedByAnOldForm(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        $controller->store(Request::create('/', 'POST', ['kind' => 'notice', 'message' => 'Original']));
+        $controller->complete(1);
+        try {
+            $controller->update(Request::create('/', 'PATCH', ['message' => 'Changed']), 1);
+            self::fail('Closed notice was editable');
+        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+            self::assertSame('Original', DB::connection('maint')->table('maint_items')->value('message'));
+        }
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $controller->edit(request(), 1);
+    }
+
+    public function testEditingRequiresAdmin(): void
+    {
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        (new ItemController($this->plugins))->update(request(), 1);
+    }
 }

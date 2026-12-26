@@ -15,24 +15,42 @@
                 @else
                     <div class="panel-body" style="padding-bottom:0">
                         <h1 class="h4" style="margin:0">{{ __($label) }}
-                            <span class="badge">{{ count($items->get($kind, [])) }}</span>
+                            @unless (isset($editing))
+                                <span class="badge">{{ count($items->get($kind, [])) }}</span>
+                            @endunless
                         </h1>
                         @if (isset($errors) && $errors->any())
                             <div class="alert alert-danger">{{ $errors->first() }}</div>
                         @endif
                     </div>
-                    <form class="panel-body" method="post" action="{{ route('maint.items.store') }}">
+                    <form class="panel-body" method="post" action="{{ isset($editing) ? route('maint.items.update', $editing->id) : route('maint.items.store') }}">
                         @csrf
-                        <input type="hidden" name="kind" value="{{ $kind }}">
+                        @isset($editing)
+                            @method('PATCH')
+                        @else
+                            <input type="hidden" name="kind" value="{{ $kind }}">
+                        @endisset
                         <div class="form-group">
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
-                            <select id="maint-{{ $kind }}-device" name="device_id" class="form-control"><option></option></select>
+                            <select id="maint-{{ $kind }}-device" name="device_id" class="form-control">
+                                <option></option>
+                                @if ($keepDevice ?? false)
+                                    <option value="keep" selected>{{ __('Keep unavailable device') }}</option>
+                                @elseif (isset($selectedId))
+                                    <option value="{{ $selectedId }}" selected>{{ $selectedName }}</option>
+                                @endif
+                            </select>
                         </div>
                         <label class="sr-only" for="maint-{{ $kind }}">{{ __($label) }}</label>
-                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('kind') === $kind ? old('message') : '' }}</textarea>
-                        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ $kind === 'notice' ? __('Post notice') : __('Add to-do') }}</button>
+                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('message', $editing->message ?? '') }}</textarea>
+                        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : ($kind === 'notice' ? __('Post notice') : __('Add to-do')) }}</button>
+                        @isset($editing)
+                            <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}">{{ __('Cancel') }}</a>
+                        @endisset
                     </form>
-                    @include('maint::items', ['manage' => true])
+                    @unless (isset($editing))
+                        @include('maint::items', ['manage' => true])
+                    @endunless
                     @push('scripts')
                         <script>
                             $(function () {
