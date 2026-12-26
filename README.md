@@ -1,4 +1,4 @@
-# LibreNMS Maintenance
+# LibreNMS Maintenance v0.0.2
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -6,9 +6,22 @@ By [Daryl Peterson](https://github.com/daryl-peterson)
 
 The Maintenance plugin lets LibreNMS plugin administrators post internal notices and track open to-dos. Closing a notice or completing a task retains the record with a completion timestamp.
 
-## Setup
+## Install from Packagist
 
-1. Install the package through the LibreNMS Composer project and enable `maintenance-todos` in the plugin manager.
+These instructions apply once [daryl-peterson/librenms-maint on Packagist](https://packagist.org/packages/daryl-peterson/librenms-maint) lists **v0.0.2**.
+
+Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.
+
+Run these commands as the LibreNMS service account. Adjust the directory if LibreNMS is installed elsewhere.
+
+```bash
+cd /opt/librenms
+./lnms plugin:add daryl-peterson/librenms-maint 0.0.2 && ./lnms route:clear
+```
+
+## Enable and configure
+
+1. In **Plugins → Plugin Admin**, enable `maintenance-todos` if needed. Open **Plugins → Maintenance → Plugin** and verify that the version is **v0.0.2**.
 2. Open **Maintenance → Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
 3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations` and `maint_items`. The database must already exist and the account needs permission to create tables and indexes.
 4. Open **Maintenance Notices** or **To-Dos** from the plugin navigation. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
