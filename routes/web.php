@@ -28,5 +28,6 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
         Route::get('todos', 'index')->defaults('kind', 'todo')->name('todo');
         Route::get('history', 'history')->name('history');
         Route::post('/', 'store')->name('store');
+        Route::post('{id}/reopen', 'reopen')->whereNumber('id')->name('reopen');
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
     });

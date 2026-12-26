@@ -25,6 +25,13 @@
                                     {{ __('Created') }} {{ $item->created_at }} ·
                                     {{ $item->kind === 'notice' ? __('Closed') : __('Completed') }} {{ $item->completed_at }}
                                 </small>
+                                <form method="post" action="{{ route('maint.items.reopen', $item->id) }}" style="margin-top:8px">
+                                    @csrf
+                                    <button type="submit" class="btn btn-default btn-xs">
+                                        <i class="fa fa-undo" aria-hidden="true"></i>
+                                        {{ $item->kind === 'notice' ? __('Reopen notice') : __('Reopen to-do') }}
+                                    </button>
+                                </form>
                             </li>
                         @empty
                             <li class="list-group-item text-muted">{{ __('No closed notices or completed to-dos on this page.') }}</li>

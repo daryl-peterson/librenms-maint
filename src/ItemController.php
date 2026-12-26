@@ -85,11 +85,24 @@ final class ItemController
 
     public function complete(int $id): RedirectResponse
     {
+        return $this->setCompleted($id, true);
+    }
+
+    public function reopen(int $id): RedirectResponse
+    {
+        return $this->setCompleted($id, false);
+    }
+
+    private function setCompleted(int $id, bool $completed): RedirectResponse
+    {
         $item = $this->items()->where('id', $id);
         $kind = $item->value('kind');
         abort_unless(in_array($kind, ['notice', 'todo'], true), 404);
-        $item->whereNull('completed_at')
-            ->update(['completed_at' => now(), 'updated_at' => now()]);
+        $timestamp = now();
+        $item->when($completed,
+            fn (Builder $query) => $query->whereNull('completed_at'),
+            fn (Builder $query) => $query->whereNotNull('completed_at')
+        )->update(['completed_at' => $completed ? $timestamp : null, 'updated_at' => $timestamp]);
 
         return redirect()->route('maint.items.' . $kind);
     }

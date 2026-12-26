@@ -19,6 +19,8 @@ Existing installations should run **Run Database Upgrade** to add the optional d
 
 Open **History** to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.
 
+Select **Reopen notice** or **Reopen to-do** to restore the original item and device assignment. The item leaves History and returns to its active page and dashboard widget. Closing it again records a new completion time. Reopening a notice does not change LibreNMS alert schedules.
+
 ## Dashboard and maintenance reminders
 
 In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Dos**. Both widgets require plugin administrator access. Use **Manage notices** or **Manage to-dos** to post or close items. Completed items disappear on refresh.

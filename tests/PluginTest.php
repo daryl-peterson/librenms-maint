@@ -338,7 +338,10 @@ final class PluginTest extends TestCase
         self::assertMatchesRegularExpression('/Closed maintenance notice.*&lt;splice&gt;.*Completed to-do.*Verify link/s', $html);
         self::assertStringContainsString('2020-05-01 10:00:00', $html);
         self::assertStringContainsString('/device/17', $html);
-        self::assertStringNotContainsString('<form', $html);
+        self::assertStringContainsString('Reopen notice', $html);
+        self::assertStringContainsString('Reopen to-do', $html);
+        self::assertStringContainsString(route('maint.items.reopen', 1), $html);
+        self::assertStringContainsString(route('maint.items.reopen', 2), $html);
         self::assertStringNotContainsString('Reminder', $html);
         $this->allowed = false;
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
@@ -362,5 +365,37 @@ final class PluginTest extends TestCase
         self::assertStringContainsString('Task [1]', $last);
         self::assertStringNotContainsString('Task [2]', $last);
         self::assertStringContainsString('Newer', $last);
+    }
+
+    public function testReopenRestoresOriginalItemsOnPagesAndWidgets(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        $table = DB::connection('maint')->table('maint_items');
+        foreach (['notice' => \DRP\Maint\NoticeWidget::class, 'todo' => \DRP\Maint\TodoWidget::class] as $kind => $widget) {
+            $message = "Restore $kind";
+            $id = $table->insertGetId(compact('kind', 'message') + ['completed_at' => now()]);
+            $route = $this->app['router']->getRoutes()->match(Request::create(route('maint.items.reopen', $id), 'POST'));
+            self::assertSame(route('maint.items.' . $kind), $route->run()->getTargetUrl());
+            self::assertStringContainsString($message, $this->renderItems($kind));
+            $html = app($widget)->getView(request())->render();
+            self::assertStringContainsString($message, $html);
+            if ($kind === 'notice') {
+                self::assertStringContainsString('Reminder', $html);
+            }
+            self::assertStringNotContainsString($message, $controller->history(request())->render());
+            $controller->reopen($id);
+            self::assertNull((clone $table)->find($id)->completed_at);
+            $controller->complete($id);
+            self::assertStringContainsString($message, $controller->history(request())->render());
+        }
+        self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
+    }
+
+    public function testReopenRequiresAdmin(): void
+    {
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        (new ItemController($this->plugins))->reopen(1);
     }
 }
