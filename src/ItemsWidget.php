@@ -8,16 +8,18 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-abstract class ItemsWidget extends WidgetController
-{
+/**
+ * Class ItemsWidget
+ *
+ * @package DRP\Maint
+ */
+abstract class ItemsWidget extends WidgetController {
     protected const string KIND = '';
 
-    public function __construct(private readonly PluginManagerInterface $plugins)
-    {
+    public function __construct(private readonly PluginManagerInterface $plugins) {
     }
 
-    public function getView(Request $request): View|string
-    {
+    public function getView(Request $request): View|string {
         Gate::authorize('plugin.admin');
         if (! $this->plugins->pluginEnabled(PluginProvider::NAME)) {
             return e(__('Maintenance is disabled in Plugin Admin.'));
