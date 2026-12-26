@@ -14,6 +14,9 @@
                     </div>
                 @else
                     <div class="panel-body" style="padding-bottom:0">
+                        @if ($kind === 'notice')
+                            <a class="pull-right" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('Public status page') }} ↗</a>
+                        @endif
                         <h1 class="h4" style="margin:0">{{ __($label) }}
                             @unless (isset($editing))
                                 <span class="badge">{{ count($items->get($kind, [])) }}</span>

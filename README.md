@@ -66,6 +66,18 @@ Select **Edit** beside an active notice or open to-do to change its message or d
 
 Select **Delete** on an active item or in History to review its details. **Cancel** leaves it unchanged. **Delete permanently** removes the plugin record without changing the device or any LibreNMS maintenance schedule. Close or complete an item instead if you want to keep it in History.
 
+## Customer maintenance page
+
+Share the public status page at `https://YOUR-LIBRENMS-HOST/maintenance-status` with customers. The page needs no login and refreshes every minute. If LibreNMS is internal, share only this read-only path through your public HTTPS proxy. The plugin does not configure DNS or external access.
+
+1. In **Maintenance → Settings**, test migrations and apply the pending upgrade for `maint_updates`. Existing notices stay private.
+2. Open **Maintenance Notices**, post an internal notice and select **Progress**. **Save internal note** adds a private timeline entry.
+3. Under **Customer update**, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select **Publish customer update**. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.
+4. Use **Progress** again to publish changes. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual. The newest update appears first, with earlier updates available below it.
+5. **Close notice** marks a published notice completed for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
+
+Public windows are independent of LibreNMS alert schedules. The page does not automatically publish those schedules or suppress alerts. Deleting a notice also deletes its progress records.
+
 ## History
 
 Open **History** to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.

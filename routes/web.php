@@ -35,3 +35,16 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
         Route::post('{id}/reopen', 'reopen')->whereNumber('id')->name('reopen');
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
     });
+
+Route::get('maintenance-status', \DRP\Maint\PublicStatusController::class)->name('maint.public');
+
+Route::middleware(['web', 'auth', 'can:plugin.admin'])
+    ->prefix('maint/items/{id}/progress')
+    ->where(['id' => '[0-9]+'])
+    ->controller(\DRP\Maint\ProgressController::class)
+    ->name('maint.progress.')
+    ->group(function (): void {
+        Route::get('/', 'show')->name('show');
+        Route::post('/', 'store')->name('store');
+        Route::post('withdraw', 'withdraw')->name('withdraw');
+    });

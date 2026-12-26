@@ -27,6 +27,9 @@
                                 </small>
                                 <form method="post" action="{{ route('maint.items.reopen', $item->id) }}" style="margin-top:8px">
                                     @csrf
+                                    @if ($item->kind === 'notice')
+                                        <a class="btn btn-default btn-xs" href="{{ route('maint.progress.show', $item->id) }}">{{ __('Progress') }}</a>
+                                    @endif
                                     <button type="submit" class="btn btn-default btn-xs">
                                         <i class="fa fa-undo" aria-hidden="true"></i>
                                         {{ $item->kind === 'notice' ? __('Reopen notice') : __('Reopen to-do') }}

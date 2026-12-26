@@ -512,4 +512,81 @@ final class PluginTest extends TestCase
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         $controller->destroy(request(), 1);
     }
+
+    private function customerPage(): \Illuminate\Http\Response
+    {
+        return (new \DRP\Maint\PublicStatusController())($this->plugins);
+    }
+
+    private function publication(string $body, string $status = 'scheduled'): Request
+    {
+        return Request::create('/', 'POST', [
+            'audience' => 'public', 'title' => 'North district', 'body' => $body,
+            'status' => $status, 'starts_at' => '2026-12-28T10:30', 'ends_at' => '2026-12-28T11:30',
+        ]);
+    }
+
+    public function testCustomerTimelineIsOptInAndSeparateFromInternalWork(): void
+    {
+        self::assertSame(503, $this->customerPage()->status());
+        MaintenanceDatabase::upgrade();
+        $items = new ItemController($this->plugins);
+        $progress = new \DRP\Maint\ProgressController($this->plugins);
+        $items->store(Request::create('/', 'POST', ['kind' => 'notice', 'message' => 'Private router name']));
+        $items->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Private checklist']));
+        self::assertStringContainsString('Publish customer update', $progress->show(1)->render());
+        $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'Staff log']), 1);
+        self::assertStringContainsString('No active or upcoming', $this->customerPage()->getContent());
+        $progress->store($this->publication('Brief interruption'), 1);
+        $progress->store($this->publication('Testing <fiber>', 'working'), 1);
+        $admin = $progress->show(1)->render();
+        self::assertStringContainsString('Staff log', $admin);
+        self::assertStringContainsString('Remove from public page', $admin);
+        $this->allowed = false;
+        $page = $this->customerPage();
+        self::assertSame(200, $page->status());
+        self::assertStringContainsString('no-store', $page->headers->get('Cache-Control'));
+        $html = $page->getContent();
+        foreach (['Private router name', 'Private checklist', 'Staff log', '<fiber>', '<form'] as $private) {
+            self::assertStringNotContainsString($private, $html);
+        }
+        foreach (['North district', 'In progress', 'Testing &lt;fiber&gt;', 'Brief interruption', '10:30'] as $expected) {
+            self::assertStringContainsString($expected, $html);
+        }
+        $this->allowed = true;
+        $items->complete(1);
+        self::assertStringContainsString('Maintenance completed', $this->customerPage()->getContent());
+        self::assertStringNotContainsString('Publish customer update', $progress->show(1)->render());
+        $items->reopen(1);
+        self::assertStringNotContainsString('North district', $this->customerPage()->getContent());
+        $progress->store($this->publication('Rescheduled'), 1);
+        self::assertStringNotContainsString('Brief interruption', $this->customerPage()->getContent());
+        $progress->withdraw(1);
+        self::assertStringNotContainsString('Rescheduled', $this->customerPage()->getContent());
+        self::assertStringContainsString('Rescheduled', $progress->show(1)->render());
+    }
+
+    public function testOnlyAdminsCanPostUpdates(): void
+    {
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        (new \DRP\Maint\ProgressController($this->plugins))->store($this->publication('test'), 1);
+    }
+
+    public function testTodosCannotBePublished(): void
+    {
+        MaintenanceDatabase::upgrade();
+        (new ItemController($this->plugins))->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Checklist']));
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        (new \DRP\Maint\ProgressController($this->plugins))->store($this->publication('test'), 1);
+    }
+
+    public function testPublicWindowMustEndAfterStart(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $request = $this->publication('test');
+        $request->merge(['ends_at' => '2026-12-28T09:30']);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        (new \DRP\Maint\ProgressController($this->plugins))->store($request, 1);
+    }
 }

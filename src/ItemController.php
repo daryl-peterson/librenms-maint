@@ -170,7 +170,10 @@ final class ItemController
 
     private function revision(object $item): string
     {
-        return hash('sha256', serialize($item));
+        $lastUpdate = DB::connection('maint')->table('maint_updates')
+            ->where('item_id', $item->id)->max('id');
+
+        return hash('sha256', serialize([$item, $lastUpdate]));
     }
 
     public function complete(int $id): RedirectResponse
@@ -185,15 +188,21 @@ final class ItemController
 
     private function setCompleted(int $id, bool $completed): RedirectResponse
     {
-        $item = $this->items()->where('id', $id);
-        $kind = $item->value('kind');
-        abort_unless(in_array($kind, ['notice', 'todo'], true), 404);
-        $timestamp = now();
-        $item->when($completed,
-            fn (Builder $query) => $query->whereNull('completed_at'),
-            fn (Builder $query) => $query->whereNotNull('completed_at')
-        )->update(['completed_at' => $completed ? $timestamp : null, 'updated_at' => $timestamp]);
+        $query = $this->items()->where('id', $id);
+        $db = $query->getConnection();
 
-        return redirect()->route('maint.items.' . $kind);
+        return $db->transaction(function () use ($query, $db, $id, $completed) {
+            $item = (clone $query)->lockForUpdate()->first();
+            abort_unless($item, 404);
+            if (($item->completed_at !== null) !== $completed) {
+                $query->update(['completed_at' => $completed ? now() : null, 'updated_at' => now()]);
+                if (! $completed && $item->kind === 'notice') {
+                    // Reopening internal work must not republish an old customer window.
+                    $db->table('maint_updates')->where('item_id', $id)->update(['published' => false]);
+                }
+            }
+
+            return redirect()->route('maint.items.' . $item->kind);
+        });
     }
 }

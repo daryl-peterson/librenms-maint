@@ -24,6 +24,8 @@ enum MaintenanceDatabase: string
 
     private const DEVICE = '2026_12_24_000002_add_device_to_maint_items';
 
+    private const UPDATES = '2026_12_26_000001_create_maint_updates_table';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -52,6 +54,11 @@ enum MaintenanceDatabase: string
             $exists = $schema->hasTable('maint_items');
             if (! in_array(self::INITIAL, $files, true) || ! in_array(self::DEVICE, $files, true)
                 || ($exists && $schema->hasColumn('maint_items', 'device_id')) !== in_array(self::DEVICE, $ran, true)
+                || ! in_array(self::UPDATES, $files, true)
+                || $schema->hasTable('maint_updates') !== in_array(self::UPDATES, $ran, true)
+                || (in_array(self::UPDATES, $ran, true) && ! $schema->hasColumns('maint_updates', [
+                    'id', 'item_id', 'title', 'status', 'published', 'starts_at', 'ends_at', 'body', 'created_at',
+                ]))
                 || $exists !== in_array(self::INITIAL, $ran, true)
                 || ($exists && ! $schema->hasColumns('maint_items', self::COLUMNS))) {
                 return self::Inconsistent;

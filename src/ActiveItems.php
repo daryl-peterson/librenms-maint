@@ -15,8 +15,12 @@ final class ActiveItems
             ->orderByDesc('id')->get();
         $devices = ItemDevices::visibleNames($rows);
         $items = $rows->groupBy('kind');
+        $noticeIds = $items->get('notice', collect())->pluck('id');
+        $published = $noticeIds->isEmpty() ? collect() : DB::connection('maint')->table('maint_updates')
+            ->whereIn('item_id', $noticeIds)->where('published', true)->distinct()->pluck('item_id')->flip();
         $maintenance = null;
         foreach ($items->get('notice', []) as $notice) {
+            $notice->published = $published->has($notice->id);
             $notice->reminder = self::reminder($devices->has($notice->device_id) ? $notice->device_id : null, $maintenance);
         }
 
