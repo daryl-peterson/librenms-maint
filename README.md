@@ -8,7 +8,7 @@ The Maintenance plugin lets LibreNMS plugin administrators post internal notices
 
 ## Install from Packagist
 
-These instructions apply once [daryl-peterson/librenms-maint on Packagist](https://packagist.org/packages/daryl-peterson/librenms-maint) lists **v0.0.2**.
+Use `dev-main` to track the latest commit on the `main` branch indexed by [Packagist](https://packagist.org/packages/daryl-peterson/librenms-maint). This includes changes between tagged releases.
 
 Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.
 
@@ -16,17 +16,51 @@ Run these commands as the LibreNMS service account. Adjust the directory if Libr
 
 ```bash
 cd /opt/librenms
-./lnms plugin:add daryl-peterson/librenms-maint 0.0.2 && ./lnms route:clear
+./lnms plugin:add daryl-peterson/librenms-maint dev-main && ./lnms route:clear
 ```
 
 ## Enable and configure
 
-1. In **Plugins → Plugin Admin**, enable `maintenance-todos` if needed. Open **Plugins → Maintenance → Plugin** and verify that the version is **v0.0.2**.
+1. In **Plugins → Plugin Admin**, enable `maintenance-todos` if needed. Open **Plugins → Maintenance → Plugin** and verify that the plugin page loads.
 2. Open **Maintenance → Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
 3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations` and `maint_items`. The database must already exist and the account needs permission to create tables and indexes.
 4. Open **Maintenance Notices** or **To-Dos** from the plugin navigation. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
 
-Existing installations should run **Run Database Upgrade** to add the optional device ID. Existing tasks remain unassigned. If a device disappears or access changes, the task remains visible to plugin administrators with a “Device unavailable” label.
+## Update the plugin
+
+### Packagist installation
+
+Run the following as the LibreNMS service account to update Maintenance. This also switches an installation pinned to a release such as `0.0.2` to `dev-main`.
+
+```bash
+cd /opt/librenms
+./lnms plugin:add daryl-peterson/librenms-maint dev-main && ./lnms route:clear
+```
+
+To update **all** plugins registered through `plugin:add` instead, run the following from the LibreNMS directory. Each plugin keeps its configured version constraint.
+
+```bash
+cd /opt/librenms
+./lnms plugin:sync && ./lnms route:clear
+```
+
+### Symlinked local checkout
+
+If LibreNMS uses a Composer path repository linked to a local checkout, update the checkout directly. From a clean checkout on `main`, run these commands with the example path replaced by your own.
+
+```bash
+git -C /path/to/librenms-maint pull --ff-only origin main
+cd /opt/librenms
+./lnms route:clear
+```
+
+### After updating
+
+Open **Maintenance → Settings** and select **Test Migrations**. If migrations are pending, back up the plugin database, select **Run Database Upgrade**, then test again. Open **Maintenance Notices** and **To-Dos** to verify that your items load.
+
+## Manage notices and to-dos
+
+Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.
 
 Select **Edit** beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select **Save changes** to update the existing item or **Cancel** to return without saving. Reopen a closed item from History before editing it.
 
