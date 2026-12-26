@@ -1,10 +1,12 @@
-# LibreNMS Maintenance v0.0.2
+# LibreNMS Maintenance v0.0.3
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/daryl-peterson) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/daryl.peterson)
 
-The Maintenance plugin lets LibreNMS plugin administrators post internal notices and track open to-dos. Closing a notice or completing a task retains the record with a completion timestamp.
+LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a [customer maintenance page](#customer-maintenance-page) with your [company name and logo](#customize-the-public-page). Internal notices, staff notes, device assignments and to-dos stay private.
+
+**Upgrading from v0.0.2?** After [updating the plugin](#update-the-plugin), open **Maintenance → Settings → Test Migrations**. Back up the plugin database and run the pending upgrade to create `maint_updates`. Existing notices stay private until you publish a customer update.
 
 ## Install from Packagist
 
@@ -23,7 +25,7 @@ cd /opt/librenms
 
 1. In **Plugins → Plugin Admin**, enable `maintenance-todos` if needed. Open **Plugins → Maintenance → Plugin** and verify that the plugin page loads.
 2. Open **Maintenance → Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
-3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations` and `maint_items`. The database must already exist and the account needs permission to create tables and indexes.
+3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations`, `maint_items` and `maint_updates`. The database must already exist and the account needs permission to create tables and indexes.
 4. Open **Maintenance Notices** or **To-Dos** from the plugin navigation. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
 
 ## Update the plugin
@@ -68,9 +70,27 @@ Select **Delete** on an active item or in History to review its details. **Cance
 
 ## Customer maintenance page
 
-Share the public status page at `https://YOUR-LIBRENMS-HOST/maintenance-status` with customers. The page needs no login and refreshes every minute. If LibreNMS is internal, share only this read-only path through your public HTTPS proxy. The plugin does not configure DNS or external access.
+Customers can view scheduled work, current progress and maintenance completed in the past seven days. The page refreshes every minute without requiring a LibreNMS login. It displays times in your LibreNMS time zone.
 
-In **Maintenance → Settings → Public maintenance page**, enter your company name and upload a PNG, JPEG or WebP logo (up to 2 MB and 3000 × 3000 pixels). Select **Save branding** and open the link above the form to verify the page. Logo uploads use PHP GD. The saved logo is embedded in the page. Leave the name blank to hide it, or select **Remove saved logo** to clear the image.
+Open **Maintenance Notices → Public status page** or use the link in Settings. For a local installation at `http://local-libre.org`, use the following URLs.
+
+| Page | Example URL | Access |
+| --- | --- | --- |
+| Customer status | `http://local-libre.org/maintenance-status` | Anyone who can reach the page |
+| Branding settings | `http://local-libre.org/plugin/settings/maintenance-todos` | Plugin administrators |
+
+For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose only the read-only `/maintenance-status` path. Verify the page from outside your network before sharing the link.
+
+### Customize the public page
+
+1. Open **Maintenance → Settings → Public maintenance page**.
+2. Enter a **Company name** to display it in the page header and browser title. Leave the field blank to hide the name.
+3. Choose a **Company logo** in PNG, JPEG or WebP format, up to 2 MB and 3000 × 3000 pixels. PHP GD resizes it proportionally to fit within 480 × 160 pixels. The page embeds the saved image, so no separate image host is needed.
+4. Select **Save branding**. Check the saved logo preview and open the public link above the form to verify the result.
+
+To replace a logo, upload a new file. To remove it, select **Remove saved logo** and save. Changing just the company name keeps the existing logo.
+
+### Publish and track maintenance
 
 1. In **Maintenance → Settings**, test migrations and apply the pending upgrade for `maint_updates`. Existing notices stay private.
 2. Open **Maintenance Notices**, post an internal notice and select **Progress**. **Save internal note** adds a private timeline entry.

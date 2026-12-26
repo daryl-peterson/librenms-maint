@@ -10,7 +10,7 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
-    public const VERSION = '0.0.2';
+    public const VERSION = '0.0.3';
 
     public static function projectInfo(): array
     {
