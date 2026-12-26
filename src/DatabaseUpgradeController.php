@@ -7,24 +7,59 @@ use Illuminate\Support\Facades\Gate;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 use Throwable;
 
-final class DatabaseUpgradeController
-{
-    public function __construct(private PluginManagerInterface $plugins)
-    {
+/**
+ * Class DatabaseUpgradeController
+ *
+ * @package DRP\Maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class DatabaseUpgradeController {
+
+    /**
+     * DatabaseUpgradeController constructor.
+     *
+     * @param PluginManagerInterface $plugins The plugin manager instance.
+     *
+     * @since 0.0.1
+     */
+    public function __construct(private PluginManagerInterface $plugins) {
     }
 
-    public function check(): RedirectResponse
-    {
+    /**
+     * Check the status of the database upgrade.
+     *
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function check(): RedirectResponse {
         return $this->run(false);
     }
 
-    public function upgrade(): RedirectResponse
-    {
+    /**
+     * Perform the database upgrade.
+     *
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function upgrade(): RedirectResponse {
         return $this->run(true);
     }
 
-    private function run(bool $apply): RedirectResponse
-    {
+    /**
+     * Run the database upgrade or check its status.
+     *
+     * @param bool $apply Whether to apply the upgrade.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    private function run(bool $apply): RedirectResponse {
         Gate::authorize('plugin.admin');
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
         $back = redirect()->route('plugin.settings', ['plugin' => PluginProvider::NAME]);
@@ -32,8 +67,10 @@ final class DatabaseUpgradeController
             $status = $apply ? MaintenanceDatabase::upgrade() : MaintenanceDatabase::status();
             $text = $apply ? __('Upgrade') : __('Migration test (read only)');
 
-            return $back->with($status === MaintenanceDatabase::Ready ? 'maint_success' : 'maint_error',
-                $text . ' — ' . __($status->value));
+            return $back->with(
+                $status === MaintenanceDatabase::Ready ? 'maint_success' : 'maint_error',
+                $text . ' — ' . __($status->value)
+            );
         } catch (Throwable $error) {
             report($error);
 
