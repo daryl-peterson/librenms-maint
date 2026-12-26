@@ -5,18 +5,42 @@ namespace DRP\Maint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
-final class Branding
-{
-    public static function display(array $settings): array
-    {
+/**
+ * Class Branding
+ *
+ * @package DRP\Maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class Branding {
+
+    /**
+     * Get the display settings for branding.
+     *
+     * @param array $settings The settings array.
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function display(array $settings): array {
         return [
             'companyName' => $settings['company_name'] ?? '',
             'companyLogo' => $settings['company_logo'] ?? null,
         ];
     }
 
-    public static function logo(UploadedFile $file): string
-    {
+    /**
+     * Process and return the logo as a base64-encoded PNG.
+     *
+     * @param UploadedFile $file The uploaded logo file.
+     * @return string
+     *
+     * @since 0.0.1
+     */
+    public static function logo(UploadedFile $file): string {
         // Re-encode just the visible image, without metadata or the original file name.
         $source = function_exists('imagecreatefromstring') ? @imagecreatefromstring($file->get()) : false;
         if (! $source) {

@@ -6,12 +6,29 @@ use Illuminate\Support\Facades\DB;
 use LibreNMS\Cache\DeviceMaintenanceCache;
 use LibreNMS\Enum\MaintenanceStatus;
 
-final class ActiveItems
-{
-    public static function load(?string $kind = null): array
-    {
+/**
+ * Class ActiveItems
+ *
+ * @package DRP\Maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class ActiveItems {
+
+    /**
+     * Load active items.
+     *
+     * @param string|null $kind The kind of items to load.
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function load(?string $kind = null): array {
         $rows = DB::connection('maint')->table('maint_items')->whereNull('completed_at')
-            ->when($kind, fn ($query) => $query->where('kind', $kind))
+            ->when($kind, fn($query) => $query->where('kind', $kind))
             ->orderByDesc('id')->get();
         $devices = ItemDevices::visibleNames($rows);
         $items = $rows->groupBy('kind');
@@ -27,8 +44,16 @@ final class ActiveItems
         return compact('items', 'devices');
     }
 
-    private static function reminder(?int $id, ?DeviceMaintenanceCache &$maintenance): ?string
-    {
+    /**
+     * Get the reminder message for a device.
+     *
+     * @param int|null $id The device ID.
+     * @param DeviceMaintenanceCache|null $maintenance The maintenance cache instance.
+     * @return string|null
+     *
+     * @since 0.0.1
+     */
+    private static function reminder(?int $id, ?DeviceMaintenanceCache &$maintenance): ?string {
         if (! $id) {
             return __('No device could be verified. Check that all affected devices are assigned to a maintenance window.');
         }

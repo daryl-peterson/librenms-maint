@@ -7,10 +7,26 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
-final class DatabaseSettings
-{
-    public static function configure(array $settings): void
-    {
+/**
+ * Class DatabaseSettings
+ *
+ * @package DRP\Maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class DatabaseSettings {
+    /**
+     * Configure the database connection for maintenance.
+     *
+     * @param array $settings The database settings.
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function configure(array $settings): void {
         $config = config('maint.connection');
         if (isset($settings['database_auth'])) {
             try {
@@ -25,13 +41,26 @@ final class DatabaseSettings
         config(['database.connections.maint' => $config]);
     }
 
-    public static function display(): array
-    {
+    /**
+     * Get the current database connection settings for maintenance.
+     *
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function display(): array {
         return Arr::only(config('database.connections.maint'), ['host', 'port', 'database', 'username']);
     }
 
-    public static function save(array $changes): void
-    {
+    /**
+     * Save changes to the plugin settings for the maintenance database connection.
+     *
+     * @param array $changes The changes to save.
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function save(array $changes): void {
         DB::transaction(function () use ($changes) {
             $plugin = Plugin::versionTwo()->where('plugin_name', PluginProvider::NAME)->lockForUpdate()->firstOrFail();
             $plugin->settings = array_replace((array) $plugin->settings, $changes);
