@@ -589,4 +589,47 @@ final class PluginTest extends TestCase
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         (new \DRP\Maint\ProgressController($this->plugins))->store($request, 1);
     }
+
+    public function testBrandingUploadPreviewPublicPageAndRemoval(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE plugins (plugin_id INTEGER PRIMARY KEY, version INTEGER, plugin_name TEXT, settings TEXT)');
+        DB::table('plugins')->insert(['version' => 2, 'plugin_name' => PluginProvider::NAME, 'settings' => '{"database_auth":"private-login"}']);
+        $read = fn () => json_decode(DB::table('plugins')->value('settings'), true);
+        $controller = new SettingsController($this->plugins);
+        $file = \Illuminate\Http\UploadedFile::fake()->image('brand.png', 960, 320);
+        $controller->branding(Request::create('/', 'POST', ['company_name' => 'Fiber & <Co>'], [], ['logo' => $file]));
+        $settings = $read();
+        self::assertSame('private-login', $settings['database_auth']);
+        self::assertStringStartsWith('data:image/png;base64,', $settings['company_logo']);
+        $size = getimagesizefromstring(base64_decode(explode(',', $settings['company_logo'])[1]));
+        self::assertSame([480, 160], array_slice($size, 0, 2));
+        $data = (new PluginSettings)->handle($settings);
+        $preview = view($data['content_view'], $data['settings'])->render();
+        self::assertStringContainsString($settings['company_logo'], $preview);
+        self::assertStringContainsString(route('maint.public'), $preview);
+        $this->plugins->method('getSettings')->willReturnCallback($read);
+        $html = $this->customerPage()->getContent();
+        self::assertStringContainsString('Fiber &amp; &lt;Co&gt;', $html);
+        self::assertStringContainsString($settings['company_logo'], $html);
+        self::assertStringNotContainsString('private-login', $html);
+        $controller->branding(Request::create('/', 'POST', ['company_name' => 'New name']));
+        self::assertSame($settings['company_logo'], $read()['company_logo']);
+        $controller->branding(Request::create('/', 'POST', ['company_name' => '', 'remove_logo' => '1']));
+        self::assertStringNotContainsString('<div class="brand">', $this->customerPage()->getContent());
+    }
+
+    public function testRejectInvalidLogo(): void
+    {
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('logo.png', 'invalid');
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        (new SettingsController($this->plugins))->branding(Request::create('/', 'POST', ['company_name' => 'Test'], [], ['logo' => $file]));
+    }
+
+    public function testBrandingRequiresAdmin(): void
+    {
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        (new SettingsController($this->plugins))->branding(request());
+    }
 }

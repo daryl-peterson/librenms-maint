@@ -4,12 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="60">
-    <title>Service maintenance</title>
+    <title>{{ $companyName !== '' ? $companyName . ' · ' : '' }}Service maintenance</title>
     <style>
         *{box-sizing:border-box}
         body{margin:0;background:#f4f7fa;color:#172f43;font:16px/1.55 system-ui,sans-serif}
         main{max-width:840px;margin:auto;padding:clamp(18px,5vw,46px) 20px}
         header{border-top:5px solid #117a76;padding:22px 0 4px}
+        .brand{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-bottom:16px;color:#0b6965;font-size:22px;font-weight:700;overflow-wrap:anywhere}
+        .brand img{max-width:min(100%,240px);max-height:80px;object-fit:contain}
         h1,h2,h3,p{margin:0}
         h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.04em}
         h2{font-size:19px;margin:32px 0 10px}
@@ -30,6 +32,16 @@
 <body>
 <main>
     <header>
+        @if ($companyLogo || $companyName !== '')
+            <div class="brand">
+                @if ($companyLogo)
+                    <img src="{{ $companyLogo }}" alt="{{ $companyName !== '' ? '' : 'Company logo' }}">
+                @endif
+                @if ($companyName !== '')
+                    <span>{{ $companyName }}</span>
+                @endif
+            </div>
+        @endif
         <h1>Service maintenance</h1>
         <small>All times in {{ config('app.timezone') }} · Refreshes every minute</small>
     </header>

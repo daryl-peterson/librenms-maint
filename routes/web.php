@@ -4,6 +4,9 @@ use DRP\Maint\DatabaseUpgradeController;
 use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('maint/branding', [SettingsController::class, 'branding'])
+    ->middleware(['web', 'auth', 'can:plugin.admin'])->name('maint.branding');
+
 Route::middleware(['web', 'auth'])->prefix('ajax/dash')->name('widget.')
     ->group(function (): void {
         Route::post('maint-notices', \DRP\Maint\NoticeWidget::class)->name('maint-notices');

@@ -24,6 +24,26 @@ final class SettingsController {
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
     }
 
+    public function branding(Request $request): RedirectResponse
+    {
+        $this->authorize();
+        $fields = $request->validate([
+            'company_name' => 'present|nullable|string|max:120',
+            'remove_logo' => 'sometimes|boolean',
+            'logo' => 'bail|nullable|file|max:2048|mimetypes:image/png,image/jpeg,image/webp|dimensions:max_width=3000,max_height=3000|prohibited_if:remove_logo,1',
+        ]);
+        $changes = ['company_name' => trim($fields['company_name'] ?? '')];
+        if ($request->boolean('remove_logo')) {
+            $changes['company_logo'] = null;
+        } elseif ($request->hasFile('logo')) {
+            $changes['company_logo'] = Branding::logo($request->file('logo'));
+        }
+        DatabaseSettings::save($changes);
+
+        return redirect()->route('plugin.settings', ['plugin' => PluginProvider::NAME])
+            ->with('branding_saved', __('Public page branding saved.'));
+    }
+
     public function credentials(Request $request): RedirectResponse {
         $this->authorize();
         $fields = $request->validate([

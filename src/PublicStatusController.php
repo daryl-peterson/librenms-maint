@@ -13,7 +13,7 @@ final class PublicStatusController
         $headers = [
             'Cache-Control' => 'no-store, private',
             'X-Robots-Tag' => 'noindex, nofollow',
-            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            'Content-Security-Policy' => "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         ];
         if (! $plugins->pluginEnabled(PluginProvider::NAME)) {
             return new Response('Not found', 404, $headers);
@@ -35,7 +35,9 @@ final class PublicStatusController
                     return $current->completed_at ? 'Completed' : ($current->status === 'scheduled' ? 'Scheduled' : 'In progress');
                 });
 
-                return new Response(view('maint::public', ['groups' => $groups, 'states' => ProgressController::STATES])->render(), 200, $headers);
+                $branding = Branding::display($plugins->getSettings(PluginProvider::NAME));
+
+                return new Response(view('maint::public', $branding + ['groups' => $groups, 'states' => ProgressController::STATES])->render(), 200, $headers);
             }
         } catch (\Throwable $error) {
             report($error);

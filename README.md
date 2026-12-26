@@ -70,6 +70,8 @@ Select **Delete** on an active item or in History to review its details. **Cance
 
 Share the public status page at `https://YOUR-LIBRENMS-HOST/maintenance-status` with customers. The page needs no login and refreshes every minute. If LibreNMS is internal, share only this read-only path through your public HTTPS proxy. The plugin does not configure DNS or external access.
 
+In **Maintenance → Settings → Public maintenance page**, enter your company name and upload a PNG, JPEG or WebP logo (up to 2 MB and 3000 × 3000 pixels). Select **Save branding** and open the link above the form to verify the page. Logo uploads use PHP GD. The saved logo is embedded in the page. Leave the name blank to hide it, or select **Remove saved logo** to clear the image.
+
 1. In **Maintenance → Settings**, test migrations and apply the pending upgrade for `maint_updates`. Existing notices stay private.
 2. Open **Maintenance Notices**, post an internal notice and select **Progress**. **Save internal note** adds a private timeline entry.
 3. Under **Customer update**, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select **Publish customer update**. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.
