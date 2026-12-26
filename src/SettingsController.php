@@ -10,20 +10,21 @@ use Illuminate\Support\Facades\Gate;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 use Throwable;
 
-final class SettingsController
-{
-    public function __construct(private PluginManagerInterface $plugins)
-    {
+/**
+ * Class SettingsController
+ *
+ * @package DRP\Maint
+ */
+final class SettingsController {
+    public function __construct(private PluginManagerInterface $plugins) {
     }
 
-    private function authorize(): void
-    {
+    private function authorize(): void {
         Gate::authorize('plugin.admin');
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
     }
 
-    public function credentials(Request $request): RedirectResponse
-    {
+    public function credentials(Request $request): RedirectResponse {
         $this->authorize();
         $fields = $request->validate([
             'host' => ['required', 'string', 'max:253', 'regex:/^[a-zA-Z0-9.:-]+$/D'],
