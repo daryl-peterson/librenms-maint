@@ -11,13 +11,13 @@ The Maintenance plugin lets LibreNMS plugin administrators post internal notices
 1. Install the package through the LibreNMS Composer project and enable `maintenance-todos` in the plugin manager.
 2. Open **Maintenance → Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
 3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations` and `maint_items`. The database must already exist and the account needs permission to create tables and indexes.
-4. Open **Maintenance → Plugin**. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
+4. Open **Maintenance Notices** or **To-Dos** from the plugin navigation. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
 
 Existing installations should run **Run Database Upgrade** to add the optional device ID. Existing tasks remain unassigned. If a device disappears or access changes, the task remains visible to plugin administrators with a “Device unavailable” label.
 
 ## Dashboard and maintenance reminders
 
-In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Dos**. Both widgets require plugin administrator access. Use **Manage maintenance** to post or close items. Completed items disappear on refresh.
+In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Dos**. Both widgets require plugin administrator access. Use **Manage notices** or **Manage to-dos** to post or close items. Completed items disappear on refresh.
 
 Select a device when posting a notice. On each page load or widget refresh, LibreNMS checks current maintenance for that device, including group and location assignments. A reminder at the bottom links to scheduled maintenance unless an active window skips or mutes alerts. Future windows, windows that run alerts, and unverified devices keep the reminder visible.
 

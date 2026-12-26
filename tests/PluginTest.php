@@ -32,7 +32,7 @@ final class PluginTest extends TestCase
             'database' => ['default' => 'test', 'connections' => [
                 'test' => ['driver' => 'sqlite', 'database' => ':memory:'],
             ]],
-            'view' => ['paths' => [], 'compiled' => $app->basePath('.phpunit.cache/views')],
+            'view' => ['paths' => [__DIR__ . '/views'], 'compiled' => $app->basePath('.phpunit.cache/views')],
             'session' => ['driver' => 'array'],
         ]));
         $app->instance('request', Request::create('/'));
@@ -71,10 +71,15 @@ final class PluginTest extends TestCase
         return view($page['content_view'], $page['settings'])->render();
     }
 
+    private function renderItems(string $kind): string
+    {
+        return (new ItemController($this->plugins))->index($kind)->render();
+    }
+
     public function testDatabaseSetup(): void
     {
         self::assertStringContainsString("/plugin/settings/maintenance-todos", $this->renderPage());
-        self::assertStringContainsString('Open Database Settings', $this->renderPage());
+        self::assertStringContainsString('Open Database Settings', $this->renderItems('notice'));
         $settings = (new PluginSettings)->handle();
         self::assertStringContainsString('Run Database Upgrade', view($settings['content_view'], $settings['settings'])->render());
         self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
@@ -90,14 +95,37 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
         foreach (['notice' => '<switch>', 'todo' => 'Check uplink'] as $kind => $message) {
-            $controller->store(Request::create('/', 'POST', compact('kind', 'message')));
+            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message')));
+            self::assertSame(route("maint.items." . $kind), $response->getTargetUrl());
         }
-        $html = $this->renderPage();
+        $html = $this->renderItems('notice');
         self::assertStringContainsString('&lt;switch&gt;', $html);
-        self::assertStringContainsString('Check uplink', $html);
-        $controller->complete(2);
-        self::assertStringContainsString('No open to-dos', $this->renderPage());
+        self::assertStringNotContainsString('Check uplink', $html);
+        self::assertStringNotContainsString('Add to-do', $html);
+        $todos = $this->renderItems('todo');
+        self::assertStringContainsString('Check uplink', $todos);
+        self::assertStringNotContainsString('&lt;switch&gt;', $todos);
+        self::assertStringNotContainsString('Post notice', $todos);
+        self::assertSame(route('maint.items.todo'), $controller->complete(2)->getTargetUrl());
+        self::assertSame(route('maint.items.notice'), $controller->complete(1)->getTargetUrl());
+        self::assertStringContainsString('No open to-dos', $this->renderItems('todo'));
         self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
+    }
+
+    public function testNavigationAndSeparateForms(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $page = $this->renderPage();
+        self::assertStringNotContainsString('<form', $page);
+        self::assertMatchesRegularExpression('/>Plugin<.*>Maintenance Notices<.*>To-Dos<.*>Settings</s', $page);
+        foreach (['notice' => 'Post notice', 'todo' => 'Add to-do'] as $kind => $button) {
+            $url = route('maint.items.' . $kind);
+            self::assertStringContainsString($url, $page);
+            $html = $this->app['router']->getRoutes()->match(Request::create($url))->run()->render();
+            self::assertStringContainsString($button, $html);
+            self::assertStringNotContainsString('Buy Me a Coffee', $html);
+            self::assertSame(1, substr_count($html, 'aria-current="page"'));
+        }
     }
 
     public function testAdminOnly(): void
@@ -122,11 +150,11 @@ final class PluginTest extends TestCase
         $items = DB::connection('maint')->table('maint_items');
         self::assertSame(17, (clone $items)->where('kind', 'notice')->value('device_id'));
         self::assertSame(17, (clone $items)->where('kind', 'todo')->value('device_id'));
-        $html = $this->renderPage();
+        $html = $this->renderItems('notice');
         self::assertStringContainsString('edge.example', $html);
         self::assertStringContainsString('/device/17', $html);
         DB::table('devices')->delete();
-        self::assertStringContainsString('Device unavailable', $this->renderPage());
+        self::assertStringContainsString('Device unavailable', $this->renderItems('todo'));
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         $post('todo');
     }
@@ -140,7 +168,7 @@ final class PluginTest extends TestCase
         $db->table('maint_items')->insert(['kind' => 'todo', 'message' => 'Original task']);
         self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
         self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
-        self::assertStringContainsString('Original task', $this->renderPage());
+        self::assertStringContainsString('Original task', $this->renderItems('todo'));
         self::assertNull($db->table('maint_items')->first()->device_id);
     }
 
@@ -235,11 +263,13 @@ final class PluginTest extends TestCase
             $controller->store(Request::create('/', 'POST', compact('kind', 'message')));
         }
         $html = $notices->getView(request())->render();
+        self::assertStringContainsString(route("maint.items.notice"), $html);
         self::assertStringContainsString('Fiber work', $html);
         self::assertStringContainsString('No device could be verified', $html);
         self::assertStringNotContainsString('Check rack', $html);
         self::assertStringNotContainsString('<form', $html);
         $html = $todos->getView(request())->render();
+        self::assertStringContainsString(route("maint.items.todo"), $html);
         self::assertStringContainsString('Check rack', $html);
         self::assertStringNotContainsString('Fiber work', $html);
         self::assertStringNotContainsString('Reminder', $html);

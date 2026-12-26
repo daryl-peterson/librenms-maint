@@ -24,6 +24,8 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
     ->name('maint.items.')
     ->controller(\DRP\Maint\ItemController::class)
     ->group(function (): void {
+        Route::get('notices', 'index')->defaults('kind', 'notice')->name('notice');
+        Route::get('todos', 'index')->defaults('kind', 'todo')->name('todo');
         Route::post('/', 'store')->name('store');
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
     });

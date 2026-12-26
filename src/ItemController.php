@@ -3,6 +3,7 @@
 namespace DRP\Maint;
 
 use Illuminate\Database\Query\Builder;
+use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Models\Device;
@@ -16,10 +17,28 @@ final class ItemController
     {
     }
 
-    private function items(): Builder
+    private function authorize(): void
     {
         Gate::authorize('plugin.admin');
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
+    }
+
+    public function index(string $kind): View
+    {
+        $this->authorize();
+        $status = MaintenanceDatabase::status();
+        $data = $status === MaintenanceDatabase::Ready ? ActiveItems::load($kind) : [];
+
+        return view('maint::management', $data + [
+            'databaseStatus' => $status,
+            'kind' => $kind,
+            'label' => $kind === 'notice' ? 'Maintenance notices' : 'Open to-dos',
+        ]);
+    }
+
+    private function items(): Builder
+    {
+        $this->authorize();
         abort_unless(MaintenanceDatabase::status() === MaintenanceDatabase::Ready, 503);
 
         return DB::connection('maint')->table('maint_items');
@@ -44,14 +63,17 @@ final class ItemController
 
         $items->insert($fields + ['created_at' => now(), 'updated_at' => now()]);
 
-        return redirect()->route('plugin.page', ['plugin' => PluginProvider::NAME]);
+        return redirect()->route('maint.items.' . $fields['kind']);
     }
 
     public function complete(int $id): RedirectResponse
     {
-        $this->items()->where('id', $id)->whereNull('completed_at')
+        $item = $this->items()->where('id', $id);
+        $kind = $item->value('kind');
+        abort_unless(in_array($kind, ['notice', 'todo'], true), 404);
+        $item->whereNull('completed_at')
             ->update(['completed_at' => now(), 'updated_at' => now()]);
 
-        return redirect()->route('plugin.page', ['plugin' => PluginProvider::NAME]);
+        return redirect()->route('maint.items.' . $kind);
     }
 }

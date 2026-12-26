@@ -14,13 +14,10 @@ final class PluginPage implements SinglePageHook
 
     public function handle(): array
     {
-        $status = MaintenanceDatabase::status();
-        $data = $status === MaintenanceDatabase::Ready ? ActiveItems::load() : [];
-
         return [
             'title' => __('Maintenance'),
             'content_view' => 'maint::plugin',
-            'settings' => PluginProvider::projectInfo() + ['databaseStatus' => $status] + $data,
+            'settings' => PluginProvider::projectInfo(),
         ];
     }
 }
