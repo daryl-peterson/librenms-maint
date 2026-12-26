@@ -1,13 +1,7 @@
 <ul class="list-group">
     @forelse ($items->get($kind, []) as $item)
         <li class="list-group-item">
-            @if ($item->device_id)
-                @if ($devices->has($item->device_id))
-                    <a href="{{ route('device.overview', ['device' => $item->device_id]) }}">{{ $devices->get($item->device_id) }}</a>
-                @else
-                    <small class="text-muted">{{ __('Device unavailable') }}</small>
-                @endif
-            @endif
+            @include('maint::device')
             <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
             @if ($manage)
                 <form method="post" action="{{ route('maint.items.complete', $item->id) }}">

@@ -1,0 +1,49 @@
+@extends('layouts.librenmsv1')
+@section('title', __('Maintenance history'))
+@section('content')
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-xs-12 col-lg-6">
+            <section class="panel panel-default">
+                <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.items.history'])</div>
+                @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
+                    <div class="panel-body">
+                        <div class="alert alert-warning">{{ __($databaseStatus->value) }}
+                            <a class="alert-link" href="{{ route('plugin.settings', ['plugin' => \DRP\Maint\PluginProvider::NAME]) }}">{{ __('Open Database Settings') }}</a>
+                        </div>
+                    </div>
+                @else
+                    <ul class="list-group">
+                        @forelse ($history as $item)
+                            <li class="list-group-item">
+                                <p>
+                                    <strong>{{ $item->kind === 'notice' ? __('Closed maintenance notice') : __('Completed to-do') }}</strong>
+                                    @include('maint::device')
+                                </p>
+                                <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
+                                <small class="text-muted">
+                                    {{ __('Created') }} {{ $item->created_at }} ·
+                                    {{ $item->kind === 'notice' ? __('Closed') : __('Completed') }} {{ $item->completed_at }}
+                                </small>
+                            </li>
+                        @empty
+                            <li class="list-group-item text-muted">{{ __('No closed notices or completed to-dos on this page.') }}</li>
+                        @endforelse
+                    </ul>
+                    @if ($history->hasPages())
+                        <nav class="panel-footer" aria-label="{{ __('History pages') }}">
+                            @unless ($history->onFirstPage())
+                                <a href="{{ route('maint.items.history', ['page' => $history->currentPage() - 1]) }}">{{ __('Newer') }}</a>
+                            @endunless
+                            <span style="margin:0 10px">{{ __('Page :number', ['number' => $history->currentPage()]) }}</span>
+                            @if ($history->hasMorePages())
+                                <a href="{{ route('maint.items.history', ['page' => $history->currentPage() + 1]) }}">{{ __('Older') }}</a>
+                            @endif
+                        </nav>
+                    @endif
+                @endif
+            </section>
+        </div>
+    </div>
+</div>
+@endsection

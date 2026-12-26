@@ -117,7 +117,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $page = $this->renderPage();
         self::assertStringNotContainsString('<form', $page);
-        self::assertMatchesRegularExpression('/>Plugin<.*>Maintenance Notices<.*>To-Dos<.*>Settings</s', $page);
+        self::assertMatchesRegularExpression('/>Plugin<.*>Maintenance Notices<.*>To-Dos<.*>History<.*>Settings</s', $page);
         foreach (['notice' => 'Post notice', 'todo' => 'Add to-do'] as $kind => $button) {
             $url = route('maint.items.' . $kind);
             self::assertStringContainsString($url, $page);
@@ -316,5 +316,51 @@ final class PluginTest extends TestCase
         self::assertStringContainsString('still runs alerts', $render());
         DB::table('alert_schedule')->update(['behavior' => 1, 'start' => now('UTC')->addMinutes(10)]);
         self::assertStringContainsString('No active maintenance window', $render());
+    }
+
+    public function testHistoryOnlyShowsFinishedWorkNewestFirst(): void
+    {
+        $controller = new ItemController($this->plugins);
+        $render = fn () => $controller->history(Request::create(route('maint.items.history')))->render();
+        self::assertStringContainsString('Open Database Settings', $render());
+        MaintenanceDatabase::upgrade();
+        self::assertStringContainsString('No closed notices', $render());
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT)');
+        DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
+        foreach (['notice' => '<splice>', 'todo' => 'Verify link'] as $kind => $message) {
+            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['device_id' => 17]));
+        }
+        $controller->complete(2);
+        self::assertStringNotContainsString('splice', $render());
+        DB::connection('maint')->table('maint_items')->where('id', 2)->update(['completed_at' => '2020-05-01 10:00:00']);
+        $controller->complete(1);
+        $html = $render();
+        self::assertMatchesRegularExpression('/Closed maintenance notice.*&lt;splice&gt;.*Completed to-do.*Verify link/s', $html);
+        self::assertStringContainsString('2020-05-01 10:00:00', $html);
+        self::assertStringContainsString('/device/17', $html);
+        self::assertStringNotContainsString('<form', $html);
+        self::assertStringNotContainsString('Reminder', $html);
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $render();
+    }
+
+    public function testHistoryPaginationBreaksTimestampTiesById(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        foreach (range(1, 26) as $id) {
+            DB::connection('maint')->table('maint_items')->insert([
+                'kind' => 'todo', 'message' => "Task [$id]", 'completed_at' => '2026-01-01 12:00:00',
+            ]);
+        }
+        $first = $controller->history(Request::create('/'))->render();
+        self::assertStringContainsString('Task [26]', $first);
+        self::assertStringNotContainsString('Task [1]', $first);
+        self::assertStringContainsString('?page=2', $first);
+        $last = $controller->history(Request::create('/?page=2'))->render();
+        self::assertStringContainsString('Task [1]', $last);
+        self::assertStringNotContainsString('Task [2]', $last);
+        self::assertStringContainsString('Newer', $last);
     }
 }

@@ -36,6 +36,23 @@ final class ItemController
         ]);
     }
 
+    public function history(Request $request): View
+    {
+        $this->authorize();
+        $status = MaintenanceDatabase::status();
+        $data = ['databaseStatus' => $status];
+        if ($status === MaintenanceDatabase::Ready) {
+            $history = DB::connection('maint')->table('maint_items')
+                ->whereNotNull('completed_at')
+                ->orderByDesc('completed_at')->orderByDesc('id')
+                ->simplePaginate(25, ['*'], 'page', max(1, $request->integer('page', 1)));
+            $data['history'] = $history;
+            $data['devices'] = ItemDevices::visibleNames($history->getCollection());
+        }
+
+        return view('maint::history', $data);
+    }
+
     private function items(): Builder
     {
         $this->authorize();

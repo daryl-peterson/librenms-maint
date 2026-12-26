@@ -2,9 +2,7 @@
 
 namespace DRP\Maint;
 
-use App\Models\Device;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use LibreNMS\Cache\DeviceMaintenanceCache;
 use LibreNMS\Enum\MaintenanceStatus;
 
@@ -15,11 +13,7 @@ final class ActiveItems
         $rows = DB::connection('maint')->table('maint_items')->whereNull('completed_at')
             ->when($kind, fn ($query) => $query->where('kind', $kind))
             ->orderByDesc('id')->get();
-        $ids = $rows->pluck('device_id')->filter()->unique();
-        $devices = $ids->isEmpty() ? collect() : Device::whereKey($ids->all())->get()
-            ->filter(fn (Device $device) => Gate::allows('view', $device))
-            ->pluck('hostname', 'device_id');
-
+        $devices = ItemDevices::visibleNames($rows);
         $items = $rows->groupBy('kind');
         $maintenance = null;
         foreach ($items->get('notice', []) as $notice) {

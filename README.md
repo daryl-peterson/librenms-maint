@@ -15,6 +15,10 @@ The Maintenance plugin lets LibreNMS plugin administrators post internal notices
 
 Existing installations should run **Run Database Upgrade** to add the optional device ID. Existing tasks remain unassigned. If a device disappears or access changes, the task remains visible to plugin administrators with a “Device unavailable” label.
 
+## History
+
+Open **History** to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.
+
 ## Dashboard and maintenance reminders
 
 In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Dos**. Both widgets require plugin administrator access. Use **Manage notices** or **Manage to-dos** to post or close items. Completed items disappear on refresh.
