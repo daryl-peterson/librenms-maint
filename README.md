@@ -17,6 +17,8 @@ Existing installations should run **Run Database Upgrade** to add the optional d
 
 Select **Edit** beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select **Save changes** to update the existing item or **Cancel** to return without saving. Reopen a closed item from History before editing it.
 
+Select **Delete** on an active item or in History to review its details. **Cancel** leaves it unchanged. **Delete permanently** removes the plugin record without changing the device or any LibreNMS maintenance schedule. Close or complete an item instead if you want to keep it in History.
+
 ## History
 
 Open **History** to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.

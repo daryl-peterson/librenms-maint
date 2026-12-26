@@ -9,6 +9,7 @@
                     <small class="text-muted">{{ $item->created_at }}</small>
                     <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}">{{ __('Edit') }}</a>
                     <button class="btn btn-default btn-xs" type="submit">{{ $kind === 'notice' ? __('Close notice') : __('Mark complete') }}</button>
+                    <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}">{{ __('Delete') }}</a>
                 </form>
             @else
                 <small class="text-muted">{{ $item->created_at }}</small>

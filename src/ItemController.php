@@ -131,6 +131,48 @@ final class ItemController
         return $fields;
     }
 
+    public function confirmDelete(int $id): View
+    {
+        $item = $this->items()->find($id);
+        abort_unless($item, 404);
+
+        return view('maint::confirm-delete', [
+            'item' => $item,
+            'devices' => ItemDevices::visibleNames(collect([$item])),
+            'current' => $this->listRoute($item),
+            'revision' => $this->revision($item),
+        ]);
+    }
+
+    public function destroy(Request $request, int $id): RedirectResponse
+    {
+        $items = $this->items();
+        $fields = $request->validate(['confirm' => 'required|accepted', 'revision' => 'required|string|size:64']);
+
+        return $items->getConnection()->transaction(function () use ($items, $id, $fields) {
+            $item = (clone $items)->lockForUpdate()->find($id);
+            abort_unless($item, 404);
+            if ($fields['revision'] !== $this->revision($item)) {
+                return redirect()->route('maint.items.confirm-delete', $id)
+                    ->with('maint_changed', __('This item changed. Review it again before deleting.'));
+            }
+
+            $items->where('id', $id)->delete();
+
+            return redirect()->route($this->listRoute($item));
+        });
+    }
+
+    private function listRoute(object $item): string
+    {
+        return 'maint.items.' . ($item->completed_at === null ? $item->kind : 'history');
+    }
+
+    private function revision(object $item): string
+    {
+        return hash('sha256', serialize($item));
+    }
+
     public function complete(int $id): RedirectResponse
     {
         return $this->setCompleted($id, true);

@@ -457,4 +457,59 @@ final class PluginTest extends TestCase
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         (new ItemController($this->plugins))->update(request(), 1);
     }
+
+    public function testDeleteRequiresReviewAndOnlyRemovesTheSelectedItem(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        $table = DB::connection('maint')->table('maint_items');
+        $controller->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Keep']));
+        foreach (['notice', 'todo'] as $kind) {
+            foreach ([false, true] as $closed) {
+                $controller->store(Request::create('/', 'POST', ['kind' => $kind, 'message' => '<review>']));
+                $id = (clone $table)->max('id');
+                if ($closed) {
+                    $controller->complete($id);
+                }
+                $list = $closed ? $controller->history(request())->render() : $this->renderItems($kind);
+                $url = route('maint.items.confirm-delete', $id);
+                self::assertStringContainsString($url, $list);
+                $view = $this->app['router']->getRoutes()->match(Request::create($url))->run();
+                $html = $view->render();
+                $back = route('maint.items.' . ($closed ? 'history' : $kind));
+                self::assertStringContainsString('&lt;review&gt;', $html);
+                self::assertStringContainsString('href="' . $back . '">Cancel', $html);
+                self::assertStringContainsString('Delete permanently', $html);
+                self::assertSame(2, $table->count());
+                $request = Request::create(route('maint.items.destroy', $id), 'DELETE', [
+                    'confirm' => 'yes', 'revision' => $view->getData()['revision'],
+                ]);
+                $this->app->instance('request', $request);
+                $response = $this->app['router']->getRoutes()->match($request)->run();
+                self::assertSame($back, $response->getTargetUrl());
+                self::assertSame(['Keep'], $table->pluck('message')->all());
+            }
+        }
+    }
+
+    public function testMissingConfirmationAndStaleReviewCannotDelete(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        $controller->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Original']));
+        $fields = ['revision' => $controller->confirmDelete(1)->getData()['revision']];
+        try {
+            $controller->destroy(Request::create('/', 'DELETE', $fields), 1);
+            self::fail('Deletion must require confirmation');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertArrayHasKey('confirm', $error->errors());
+        }
+        $controller->update(Request::create('/', 'PATCH', ['message' => 'Changed']), 1);
+        $response = $controller->destroy(Request::create('/', 'DELETE', $fields + ['confirm' => 'yes']), 1);
+        self::assertSame(route('maint.items.confirm-delete', 1), $response->getTargetUrl());
+        self::assertStringContainsString('Changed', $controller->confirmDelete(1)->render());
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $controller->destroy(request(), 1);
+    }
 }
