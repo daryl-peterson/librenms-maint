@@ -1,10 +1,18 @@
-# LibreNMS Maintenance v0.0.3
+# LibreNMS Maintenance v0.0.4
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/daryl-peterson) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/daryl.peterson)
 
 LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a [customer maintenance page](#customer-maintenance-page) with your [company name and logo](#customize-the-public-page). Internal notices, staff notes, device assignments and to-dos stay private.
+
+[Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
+
+## New in v0.0.4
+
+- **Branding** now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. **Settings** contains the database configuration.
+- **Public JSON feed** exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.
+- **Upgrading from v0.0.3** requires no new database migration. Clear the route cache after updating so LibreNMS recognizes the new URLs.
 
 **Upgrading from v0.0.2?** After [updating the plugin](#update-the-plugin), open **Maintenance → Settings → Test Migrations**. Back up the plugin database and run the pending upgrade to create `maint_updates`. Existing notices stay private until you publish a customer update.
 
@@ -77,6 +85,7 @@ Open **Maintenance Notices → Public status page** or use the link on the Brand
 | Page | Example URL | Access |
 | --- | --- | --- |
 | Customer status | `http://local-libre.org/maintenance-status` | Anyone who can reach the page |
+| Public JSON feed | `http://local-libre.org/maintenance-status/json` | Anyone who can reach the feed |
 | Branding settings | `http://local-libre.org/maint/branding` | Plugin administrators |
 
 For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose the read-only `/maintenance-status` path and, if needed, `/maintenance-status/json`. Verify the page from outside your network before sharing the link.
@@ -85,9 +94,25 @@ For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If 
 
 Send an anonymous `GET` to `https://YOUR-PUBLIC-HOST/maintenance-status/json`. The local example is `http://local-libre.org/maintenance-status/json`. Copy the URL from **Maintenance → Branding → JSON feed**. No LibreNMS API token is required. The WordPress server must be able to reach the URL.
 
-The version 1 response includes `generated_at`, `timezone`, `branding` (company name, optional PNG data URI and colors) and a `notices` array. Each notice has an integer `id`, `title`, `status`, `status_label`, `starts_at`, `ends_at`, nullable `completed_at` and an `updates` array. Each update contains `status`, `status_label`, `message` and `created_at`, newest first. Timestamps use ISO 8601 with a UTC offset. Status values are `scheduled`, `working`, `checking`, `delayed` and `completed`.
+To verify the feed, open the link in a private browser window or run the following against your own host. A successful request returns HTTP 200 and JSON.
 
-The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors, including 503, as unavailable.
+```bash
+curl -i https://your-public-host.example/maintenance-status/json
+```
+
+The version 1 response includes `generated_at`, `timezone`, `branding` (company name, optional PNG data URI and colors) and a `notices` array. Each notice has an integer `id`, `title`, `status`, `status_label`, `starts_at`, `ends_at`, nullable `completed_at` and an `updates` array. Each update contains `status`, `status_label`, `message` and `created_at`, newest first. Timestamps use ISO 8601 with a UTC offset.
+
+Read `notices[].updates[0].message` for the most recent customer update. Use the notice's top-level `status` for its current state because closing a notice can change that state after the last written update.
+
+| Status code | Customer label |
+| --- | --- |
+| `scheduled` | Scheduled |
+| `working` | In progress |
+| `delayed` | Delayed |
+| `checking` | Verifying service |
+| `completed` | Completed |
+
+The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open **Maintenance → Settings → Test Migrations** and check the database connection and pending upgrades.
 
 Example server-side WordPress shortcode for a plugin file. Replace the hostname, then add `[librenms_maintenance]` to a page.
 
@@ -152,10 +177,14 @@ Posting a notice does not change alert behavior. Use **Open scheduled maintenanc
 
 ## Development
 
-Run `composer install` then `composer test` with PHP 8.4 or 8.5 and PDO SQLite. Tests load dependencies from a LibreNMS checkout at `/opt/librenms` (override with `LIBRENMS_ROOT`) and use isolated in-memory databases.
+Run `composer install` then `composer test` with PHP 8.4 or 8.5, GD and PDO SQLite. Tests load dependencies from a LibreNMS checkout at `/opt/librenms` (override with `LIBRENMS_ROOT`) and use isolated in-memory databases.
 
 ### Test coverage
 
 Run `composer test` for the full suite or `vendor/bin/phpunit --bootstrap tests/bootstrap.php tests/Unit` for unit tests alone.
 
 Run `composer coverage` with PCOV enabled for PHP CLI. The runner also accepts a matching local extension at `vendor/pcov.so`. It measures all PHP files under `src/`, writes `.coverage/clover.xml` and fails below 80% line coverage. Views and database migrations are exercised by the integration tests but excluded from that percentage.
+
+### GitHub Pages
+
+The static project guide is generated from this README. Run `bash scripts/build-pages.sh` with Pandoc installed after editing the documentation, then commit the updated `index.html`. To publish it on GitHub Pages, select **Settings → Pages → Deploy from a branch** and choose **main** and **/ (root)**. The live customer page and JSON feed run on your LibreNMS server.

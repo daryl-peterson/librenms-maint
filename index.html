@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LibreNMS Maintenance v0.0.4 · Project guide</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
+header{background:#102d41;color:white;border-bottom:4px solid #24b4a3}
+header div,main{max-width:1180px;margin:auto;padding:18px 4vw}
+header div{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header a{color:white}
+main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:4vw;padding-block:36px}
+nav{position:sticky;top:24px;align-self:start;font-size:14px;max-height:90vh;overflow:auto}
+nav ul{list-style:none;padding:0}
+nav li{margin:10px 0}
+nav a{text-decoration:none}
+nav>ul>li>a{font-weight:700}
+article{background:white;border:1px solid #d7e3ea;border-radius:12px;padding:clamp(16px,3vw,42px);overflow-wrap:anywhere}
+a{color:#006862;text-underline-offset:3px}
+a:hover{text-decoration:underline}
+h1,h2,h3{line-height:1.25;letter-spacing:-.025em;scroll-margin-top:20px}
+h1{margin-top:0;font-size:clamp(26px,4vw,40px)}
+h2{margin-top:42px;border-top:1px solid #d7e3ea;padding-top:26px}
+h3{margin-top:30px}
+pre{overflow:auto;border-radius:8px;background:#102d41;color:#e0f6f5;padding:18px;font-size:14px}
+code{font-family:ui-monospace,monospace}
+:not(pre)>code{background:#edf4f6;padding:2px 4px;border-radius:4px}
+table{display:block;overflow-x:auto;border-collapse:collapse;text-align:left}
+td,th{border-bottom:1px solid #d7e3ea;padding:9px 12px}
+th{background:#edf4f6}
+li{margin-bottom:8px}
+@media(max-width:800px){main{display:block;padding-block:16px}nav{display:none}}
+</style>
+</head>
+<body>
+<header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
+<main>
+<nav aria-label="Contents"><ul>
+<li><a href="#librenms-maintenance-v004" id="toc-librenms-maintenance-v004">LibreNMS Maintenance v0.0.4</a>
+<ul>
+<li><a href="#new-in-v004" id="toc-new-in-v004">New in v0.0.4</a></li>
+<li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
+<li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
+<li><a href="#update-the-plugin" id="toc-update-the-plugin">Update the plugin</a></li>
+<li><a href="#manage-notices-and-to-dos" id="toc-manage-notices-and-to-dos">Manage notices and to-dos</a></li>
+<li><a href="#customer-maintenance-page" id="toc-customer-maintenance-page">Customer maintenance page</a></li>
+<li><a href="#history" id="toc-history">History</a></li>
+<li><a href="#dashboard-and-maintenance-reminders" id="toc-dashboard-and-maintenance-reminders">Dashboard and maintenance reminders</a></li>
+<li><a href="#development" id="toc-development">Development</a></li>
+</ul></li>
+</ul></nav>
+<article><h1 id="librenms-maintenance-v004">LibreNMS Maintenance v0.0.4</h1>
+<p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
+<p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
+<p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
+<p><a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
+<h2 id="new-in-v004">New in v0.0.4</h2>
+<ul>
+<li><strong>Branding</strong> now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. <strong>Settings</strong> contains the database configuration.</li>
+<li><strong>Public JSON feed</strong> exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.</li>
+<li><strong>Upgrading from v0.0.3</strong> requires no new database migration. Clear the route cache after updating so LibreNMS recognizes the new URLs.</li>
+</ul>
+<p><strong>Upgrading from v0.0.2?</strong> After <a href="#update-the-plugin">updating the plugin</a>, open <strong>Maintenance → Settings → Test Migrations</strong>. Back up the plugin database and run the pending upgrade to create <code>maint_updates</code>. Existing notices stay private until you publish a customer update.</p>
+<h2 id="install-from-packagist">Install from Packagist</h2>
+<p>Use <code>dev-main</code> to track the latest commit on the <code>main</code> branch indexed by <a href="https://packagist.org/packages/daryl-peterson/librenms-maint">Packagist</a>. This includes changes between tagged releases.</p>
+<p>Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.</p>
+<p>Run these commands as the LibreNMS service account. Adjust the directory if LibreNMS is installed elsewhere.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /opt/librenms</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./lnms</span> plugin:add daryl-peterson/librenms-maint dev-main <span class="kw">&amp;&amp;</span> <span class="ex">./lnms</span> route:clear</span></code></pre></div>
+<h2 id="enable-and-configure">Enable and configure</h2>
+<ol type="1">
+<li>In <strong>Plugins → Plugin Admin</strong>, enable <code>maintenance-todos</code> if needed. Open <strong>Plugins → Maintenance → Plugin</strong> and verify that the plugin page loads.</li>
+<li>Open <strong>Maintenance → Settings</strong>. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from <code>PLUGIN_DB_HOST</code>, <code>PLUGIN_DB_PORT</code>, <code>PLUGIN_DB_DATABASE</code>, <code>PLUGIN_DB_USERNAME</code> and <code>PLUGIN_DB_PASSWORD</code>. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.</li>
+<li>Select <strong>Test Migrations</strong>. Back up the database and select <strong>Run Database Upgrade</strong> to create <code>maint_migrations</code>, <code>maint_items</code> and <code>maint_updates</code>. The database must already exist and the account needs permission to create tables and indexes.</li>
+<li>Open <strong>Maintenance Notices</strong> or <strong>To-Dos</strong> from the plugin navigation. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.</li>
+</ol>
+<h2 id="update-the-plugin">Update the plugin</h2>
+<h3 id="packagist-installation">Packagist installation</h3>
+<p>Run the following as the LibreNMS service account to update Maintenance. This also switches an installation pinned to a release such as <code>0.0.2</code> to <code>dev-main</code>.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /opt/librenms</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./lnms</span> plugin:add daryl-peterson/librenms-maint dev-main <span class="kw">&amp;&amp;</span> <span class="ex">./lnms</span> route:clear</span></code></pre></div>
+<p>To update <strong>all</strong> plugins registered through <code>plugin:add</code> instead, run the following from the LibreNMS directory. Each plugin keeps its configured version constraint.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /opt/librenms</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./lnms</span> plugin:sync <span class="kw">&amp;&amp;</span> <span class="ex">./lnms</span> route:clear</span></code></pre></div>
+<h3 id="symlinked-local-checkout">Symlinked local checkout</h3>
+<p>If LibreNMS uses a Composer path repository linked to a local checkout, update the checkout directly. From a clean checkout on <code>main</code>, run these commands with the example path replaced by your own.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> /path/to/librenms-maint pull <span class="at">--ff-only</span> origin main</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /opt/librenms</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./lnms</span> route:clear</span></code></pre></div>
+<h3 id="after-updating">After updating</h3>
+<p>Open <strong>Maintenance → Settings</strong> and select <strong>Test Migrations</strong>. If migrations are pending, back up the plugin database, select <strong>Run Database Upgrade</strong>, then test again. Open <strong>Maintenance Notices</strong> and <strong>To-Dos</strong> to verify that your items load.</p>
+<h2 id="manage-notices-and-to-dos">Manage notices and to-dos</h2>
+<p>Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.</p>
+<p>Select <strong>Edit</strong> beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select <strong>Save changes</strong> to update the existing item or <strong>Cancel</strong> to return without saving. Reopen a closed item from History before editing it.</p>
+<p>Select <strong>Delete</strong> on an active item or in History to review its details. <strong>Cancel</strong> leaves it unchanged. <strong>Delete permanently</strong> removes the plugin record without changing the device or any LibreNMS maintenance schedule. Close or complete an item instead if you want to keep it in History.</p>
+<h2 id="customer-maintenance-page">Customer maintenance page</h2>
+<p>Customers can view scheduled work, current progress and maintenance completed in the past seven days. The page refreshes every minute without requiring a LibreNMS login. It displays times in your LibreNMS time zone.</p>
+<p>Open <strong>Maintenance Notices → Public status page</strong> or use the link on the Branding page. For a local installation at <code>http://local-libre.org</code>, use the following URLs.</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Example URL</th>
+<th>Access</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer status</td>
+<td><code>http://local-libre.org/maintenance-status</code></td>
+<td>Anyone who can reach the page</td>
+</tr>
+<tr>
+<td>Public JSON feed</td>
+<td><code>http://local-libre.org/maintenance-status/json</code></td>
+<td>Anyone who can reach the feed</td>
+</tr>
+<tr>
+<td>Branding settings</td>
+<td><code>http://local-libre.org/maint/branding</code></td>
+<td>Plugin administrators</td>
+</tr>
+</tbody>
+</table>
+<p>For external customers, share <code>https://YOUR-PUBLIC-HOST/maintenance-status</code>. If LibreNMS is internal, configure your HTTPS reverse proxy to expose the read-only <code>/maintenance-status</code> path and, if needed, <code>/maintenance-status/json</code>. Verify the page from outside your network before sharing the link.</p>
+<h3 id="public-json-feed-for-wordpress">Public JSON feed for WordPress</h3>
+<p>Send an anonymous <code>GET</code> to <code>https://YOUR-PUBLIC-HOST/maintenance-status/json</code>. The local example is <code>http://local-libre.org/maintenance-status/json</code>. Copy the URL from <strong>Maintenance → Branding → JSON feed</strong>. No LibreNMS API token is required. The WordPress server must be able to reach the URL.</p>
+<p>To verify the feed, open the link in a private browser window or run the following against your own host. A successful request returns HTTP 200 and JSON.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-i</span> https://your-public-host.example/maintenance-status/json</span></code></pre></div>
+<p>The version 1 response includes <code>generated_at</code>, <code>timezone</code>, <code>branding</code> (company name, optional PNG data URI and colors) and a <code>notices</code> array. Each notice has an integer <code>id</code>, <code>title</code>, <code>status</code>, <code>status_label</code>, <code>starts_at</code>, <code>ends_at</code>, nullable <code>completed_at</code> and an <code>updates</code> array. Each update contains <code>status</code>, <code>status_label</code>, <code>message</code> and <code>created_at</code>, newest first. Timestamps use ISO 8601 with a UTC offset.</p>
+<p>Read <code>notices[].updates[0].message</code> for the most recent customer update. Use the notice's top-level <code>status</code> for its current state because closing a notice can change that state after the last written update.</p>
+<table>
+<thead>
+<tr>
+<th>Status code</th>
+<th>Customer label</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scheduled</code></td>
+<td>Scheduled</td>
+</tr>
+<tr>
+<td><code>working</code></td>
+<td>In progress</td>
+</tr>
+<tr>
+<td><code>delayed</code></td>
+<td>Delayed</td>
+</tr>
+<tr>
+<td><code>checking</code></td>
+<td>Verifying service</td>
+</tr>
+<tr>
+<td><code>completed</code></td>
+<td>Completed</td>
+</tr>
+</tbody>
+</table>
+<p>The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with <code>"notices": []</code> means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open <strong>Maintenance → Settings → Test Migrations</strong> and check the database connection and pending upgrades.</p>
+<p>Example server-side WordPress shortcode for a plugin file. Replace the hostname, then add <code>[librenms_maintenance]</code> to a page.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode php"><code class="sourceCode php"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>add_shortcode(<span class="st">&#39;librenms_maintenance&#39;</span><span class="ot">,</span> <span class="kw">static</span> <span class="kw">function</span> () {</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">$response</span> <span class="op">=</span> wp_safe_remote_get(<span class="st">&#39;https://YOUR-PUBLIC-HOST/maintenance-status/json&#39;</span><span class="ot">,</span> [<span class="st">&#39;timeout&#39;</span> =&gt; <span class="dv">5</span>])<span class="ot">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">$unavailable</span> <span class="op">=</span> <span class="st">&#39;&lt;p&gt;Maintenance status is temporarily unavailable.&lt;/p&gt;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (is_wp_error(<span class="va">$response</span>) <span class="op">||</span> wp_remote_retrieve_response_code(<span class="va">$response</span>) <span class="op">!==</span> <span class="dv">200</span>) {</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">$unavailable</span><span class="ot">;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">$feed</span> <span class="op">=</span> <span class="fu">json_decode</span>(wp_remote_retrieve_body(<span class="va">$response</span>)<span class="ot">,</span> <span class="kw">true</span>)<span class="ot">;</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> ((<span class="va">$feed</span>[<span class="st">&#39;version&#39;</span>] <span class="op">??</span> <span class="kw">null</span>) <span class="op">!==</span> <span class="dv">1</span> <span class="op">||</span> <span class="op">!</span><span class="fu">is_array</span>(<span class="va">$feed</span>[<span class="st">&#39;notices&#39;</span>] <span class="op">??</span> <span class="kw">null</span>)) {</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">$unavailable</span><span class="ot">;</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    <span class="va">$html</span> <span class="op">=</span> <span class="st">&#39;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">foreach</span> (<span class="va">$feed</span>[<span class="st">&#39;notices&#39;</span>] <span class="kw">as</span> <span class="va">$notice</span>) {</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>        <span class="va">$html</span> <span class="op">.=</span> <span class="st">&#39;&lt;article&gt;&lt;h3&gt;&#39;</span> <span class="op">.</span> esc_html(<span class="va">$notice</span>[<span class="st">&#39;title&#39;</span>]) <span class="op">.</span> <span class="st">&#39;&lt;/h3&gt;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>        <span class="va">$html</span> <span class="op">.=</span> <span class="st">&#39;&lt;strong&gt;&#39;</span> <span class="op">.</span> esc_html(<span class="va">$notice</span>[<span class="st">&#39;status_label&#39;</span>]) <span class="op">.</span> <span class="st">&#39;&lt;/strong&gt;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>        <span class="va">$html</span> <span class="op">.=</span> <span class="st">&#39;&lt;p&gt;&#39;</span> <span class="op">.</span> esc_html(<span class="va">$notice</span>[<span class="st">&#39;starts_at&#39;</span>] <span class="op">.</span> <span class="st">&#39; – &#39;</span> <span class="op">.</span> <span class="va">$notice</span>[<span class="st">&#39;ends_at&#39;</span>]) <span class="op">.</span> <span class="st">&#39;&lt;/p&gt;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>        <span class="va">$html</span> <span class="op">.=</span> <span class="st">&#39;&lt;p&gt;&#39;</span> <span class="op">.</span> esc_html(<span class="va">$notice</span>[<span class="st">&#39;updates&#39;</span>][<span class="dv">0</span>][<span class="st">&#39;message&#39;</span>] <span class="op">??</span> <span class="st">&#39;&#39;</span>) <span class="op">.</span> <span class="st">&#39;&lt;/p&gt;&lt;/article&gt;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="va">$html</span> <span class="ot">?:</span> <span class="st">&#39;&lt;p&gt;No maintenance notices have been posted.&lt;/p&gt;&#39;</span><span class="ot">;</span></span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>})<span class="ot">;</span></span></code></pre></div>
+<h3 id="customize-the-public-page">Customize the public page</h3>
+<ol type="1">
+<li>Open <strong>Maintenance → Branding</strong>.</li>
+<li>Enter a <strong>Company name</strong> to display it in the page header and browser title. Leave the field blank to hide the name.</li>
+<li>Choose a <strong>Company logo</strong> in PNG, JPEG or WebP format, up to 2 MB and 3000 × 3000 pixels. PHP GD resizes it proportionally to fit within 480 × 160 pixels. The page embeds the saved image, so no separate image host is needed.</li>
+<li>Choose page and card backgrounds, text, company name, accent, border, link and timeline colors. Check the live preview for readable contrast. <strong>Restore default colors</strong> resets the color controls without changing the name or logo.</li>
+<li>Select <strong>Save branding</strong>. Check the saved logo preview and open the public link above the form to verify the result.</li>
+</ol>
+<p>To replace a logo, upload a new file. To remove it, select <strong>Remove saved logo</strong> and save. Changing just the company name keeps the existing logo.</p>
+<h3 id="publish-and-track-maintenance">Publish and track maintenance</h3>
+<ol type="1">
+<li>In <strong>Maintenance → Settings</strong>, test migrations and apply the pending upgrade for <code>maint_updates</code>. Existing notices stay private.</li>
+<li>Open <strong>Maintenance Notices</strong>, post an internal notice and select <strong>Progress</strong>. <strong>Save internal note</strong> adds a private timeline entry.</li>
+<li>Under <strong>Customer update</strong>, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select <strong>Publish customer update</strong>. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.</li>
+<li>Use <strong>Progress</strong> again to publish changes. Choose <strong>Scheduled</strong>, <strong>In progress</strong>, <strong>Delayed</strong> or <strong>Verifying service</strong>. Status changes are manual. The newest update appears first, with earlier updates available below it.</li>
+<li><strong>Close notice</strong> marks a published notice completed for seven days. <strong>History → Progress</strong> retains the full timeline. <strong>Remove from public page</strong> hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.</li>
+</ol>
+<p>Public windows are independent of LibreNMS alert schedules. The page does not automatically publish those schedules or suppress alerts. Deleting a notice also deletes its progress records.</p>
+<h2 id="history">History</h2>
+<p>Open <strong>History</strong> to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.</p>
+<p>Select <strong>Reopen notice</strong> or <strong>Reopen to-do</strong> to restore the original item and device assignment. The item leaves History and returns to its active page and dashboard widget. Closing it again records a new completion time. Reopening a notice does not change LibreNMS alert schedules.</p>
+<h2 id="dashboard-and-maintenance-reminders">Dashboard and maintenance reminders</h2>
+<p>In <strong>Edit Dashboard → Add Widgets</strong>, select <strong>Active Maintenance Notices</strong> or <strong>Open To-Dos</strong>. Both widgets require plugin administrator access. Use <strong>Manage notices</strong> or <strong>Manage to-dos</strong> to post or close items. Completed items disappear on refresh.</p>
+<p>Select a device when posting a notice. On each page load or widget refresh, LibreNMS checks current maintenance for that device, including group and location assignments. A reminder at the bottom links to scheduled maintenance unless an active window skips or mutes alerts. Future windows, windows that run alerts, and unverified devices keep the reminder visible.</p>
+<p>Posting a notice does not change alert behavior. Use <strong>Open scheduled maintenance</strong> to assign the affected devices and set the alert behavior in LibreNMS.</p>
+<h2 id="development">Development</h2>
+<p>Run <code>composer install</code> then <code>composer test</code> with PHP 8.4 or 8.5, GD and PDO SQLite. Tests load dependencies from a LibreNMS checkout at <code>/opt/librenms</code> (override with <code>LIBRENMS_ROOT</code>) and use isolated in-memory databases.</p>
+<h3 id="test-coverage">Test coverage</h3>
+<p>Run <code>composer test</code> for the full suite or <code>vendor/bin/phpunit --bootstrap tests/bootstrap.php tests/Unit</code> for unit tests alone.</p>
+<p>Run <code>composer coverage</code> with PCOV enabled for PHP CLI. The runner also accepts a matching local extension at <code>vendor/pcov.so</code>. It measures all PHP files under <code>src/</code>, writes <code>.coverage/clover.xml</code> and fails below 80% line coverage. Views and database migrations are exercised by the integration tests but excluded from that percentage.</p>
+<h3 id="github-pages">GitHub Pages</h3>
+<p>The static project guide is generated from this README. Run <code>bash scripts/build-pages.sh</code> with Pandoc installed after editing the documentation, then commit the updated <code>index.html</code>. To publish it on GitHub Pages, select <strong>Settings → Pages → Deploy from a branch</strong> and choose <strong>main</strong> and <strong>/ (root)</strong>. The live customer page and JSON feed run on your LibreNMS server.</p></article>
+</main>
+</body>
+</html>
