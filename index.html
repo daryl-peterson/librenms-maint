@@ -60,7 +60,7 @@ li{margin-bottom:8px}
 <ul>
 <li><strong>Branding</strong> now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. <strong>Settings</strong> contains the database configuration.</li>
 <li><strong>Public JSON feed</strong> exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.</li>
-<li><strong>Upgrading from v0.0.3</strong> requires no new database migration. Clear the route cache after updating so LibreNMS recognizes the new URLs.</li>
+<li><strong>Upgrading from v0.0.3</strong> requires no new database migration.</li>
 </ul>
 <p><strong>Upgrading from v0.0.2?</strong> After <a href="#update-the-plugin">updating the plugin</a>, open <strong>Maintenance → Settings → Test Migrations</strong>. Back up the plugin database and run the pending upgrade to create <code>maint_updates</code>. Existing notices stay private until you publish a customer update.</p>
 <h2 id="install-from-packagist">Install from Packagist</h2>
@@ -89,6 +89,9 @@ li{margin-bottom:8px}
 <div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> /path/to/librenms-maint pull <span class="at">--ff-only</span> origin main</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /opt/librenms</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./lnms</span> route:clear</span></code></pre></div>
+<h3 id="route-cache">Route cache</h3>
+<p>After Laravel successfully runs <code>package:discover</code>, Maintenance checks the cached routes for its pages, widgets and JSON feed. If a required route name is missing, the plugin clears the shared route cache. LibreNMS loads the current routes on the next request. A complete cache is left in place.</p>
+<p>If discovery was skipped, you pulled a linked checkout, a URL changed without a route name change, or the cache could not be removed, run <code>./lnms route:clear</code> from the LibreNMS directory as the service account. The explicit cache clear in the commands above also covers older releases.</p>
 <h3 id="after-updating">After updating</h3>
 <p>Open <strong>Maintenance → Settings</strong> and select <strong>Test Migrations</strong>. If migrations are pending, back up the plugin database, select <strong>Run Database Upgrade</strong>, then test again. Open <strong>Maintenance Notices</strong> and <strong>To-Dos</strong> to verify that your items load.</p>
 <h2 id="manage-notices-and-to-dos">Manage notices and to-dos</h2>

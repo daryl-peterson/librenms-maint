@@ -12,7 +12,7 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 - **Branding** now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. **Settings** contains the database configuration.
 - **Public JSON feed** exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.
-- **Upgrading from v0.0.3** requires no new database migration. Clear the route cache after updating so LibreNMS recognizes the new URLs.
+- **Upgrading from v0.0.3** requires no new database migration.
 
 **Upgrading from v0.0.2?** After [updating the plugin](#update-the-plugin), open **Maintenance → Settings → Test Migrations**. Back up the plugin database and run the pending upgrade to create `maint_updates`. Existing notices stay private until you publish a customer update.
 
@@ -63,6 +63,12 @@ git -C /path/to/librenms-maint pull --ff-only origin main
 cd /opt/librenms
 ./lnms route:clear
 ```
+
+### Route cache
+
+After Laravel successfully runs `package:discover`, Maintenance checks the cached routes for its pages, widgets and JSON feed. If a required route name is missing, the plugin clears the shared route cache. LibreNMS loads the current routes on the next request. A complete cache is left in place.
+
+If discovery was skipped, you pulled a linked checkout, a URL changed without a route name change, or the cache could not be removed, run `./lnms route:clear` from the LibreNMS directory as the service account. The explicit cache clear in the commands above also covers older releases.
 
 ### After updating
 

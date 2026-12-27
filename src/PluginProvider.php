@@ -2,6 +2,7 @@
 
 namespace DRP\Maint;
 
+use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Support\ServiceProvider;
 use LibreNMS\Interfaces\Plugins\Hooks\MenuEntryHook;
 use LibreNMS\Interfaces\Plugins\Hooks\SettingsHook;
@@ -11,6 +12,17 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
     public const VERSION = '0.0.4';
+
+    // Keep this list aligned with routes/web.php, including the dashboard widgets.
+    private const ROUTES = [
+        'maint.appearance', 'maint.branding', 'maint.feed', 'maint.public',
+        'widget.maint-notices', 'widget.maint-todos',
+        'maint.database.test', 'maint.database.upgrade', 'maint.database.credentials',
+        'maint.items.notice', 'maint.items.todo', 'maint.items.history',
+        'maint.items.confirm-delete', 'maint.items.destroy', 'maint.items.edit',
+        'maint.items.update', 'maint.items.store', 'maint.items.reopen', 'maint.items.complete',
+        'maint.progress.show', 'maint.progress.store', 'maint.progress.withdraw',
+    ];
 
     public static function projectInfo(): array
     {
@@ -29,6 +41,25 @@ final class PluginProvider extends ServiceProvider {
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . '/../config/maint.php', 'maint');
+
+        if ($this->app->runningInConsole()) {
+            $this->app['events']->listen(CommandFinished::class, $this->clearStaleRouteCache(...));
+        }
+    }
+
+    private function clearStaleRouteCache(CommandFinished $event): void
+    {
+        if ($event->command !== 'package:discover' || $event->exitCode !== 0
+            || ! $this->app->routesAreCached() || $this->app['router']->has(self::ROUTES)) {
+            return;
+        }
+
+        $files = $this->app['files'];
+        $path = $this->app->getCachedRoutesPath();
+        // Another plugin may have cleared the shared cache during this same event.
+        if ($files->exists($path) && ! $files->delete($path) && $files->exists($path)) {
+            $event->output->writeln('<comment>Maintenance could not clear the stale route cache. Run ./lnms route:clear as the LibreNMS service user.</comment>');
+        }
     }
 
     public function boot(PluginManagerInterface $plugins): void {

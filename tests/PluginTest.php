@@ -690,4 +690,68 @@ final class PluginTest extends TestCase
         DB::connection('maint')->table('maint_items')->where('id', 1)->update(['completed_at' => now()->subDays(8)]);
         self::assertSame([], $feed()->getData(true)['notices']);
     }
+
+    private function finishCommand(string $command = 'package:discover', int $code = 0): string
+    {
+        $output = new \Symfony\Component\Console\Output\BufferedOutput();
+        $this->app['events']->dispatch(new \Illuminate\Console\Events\CommandFinished(
+            $command, new \Symfony\Component\Console\Input\ArrayInput([]), $output, $code
+        ));
+
+        return $output->fetch();
+    }
+
+    public function testDiscoveryClearsCacheMissingAnyMaintenanceRoute(): void
+    {
+        $this->app->instance('routes.cached', true);
+        $router = $this->app['router'];
+        $routes = $router->getRoutes()->getRoutesByName();
+        $names = array_filter(array_keys($routes), fn ($name) => str_starts_with($name, 'maint.')
+            || str_starts_with($name, 'widget.maint-'));
+        self::assertContains('maint.appearance', $names);
+        self::assertContains('maint.feed', $names);
+        $files = $this->createMock(\Illuminate\Filesystem\Filesystem::class);
+        $files->method('exists')->willReturn(true);
+        $files->expects(self::exactly(count($names)))->method('delete')
+            ->with($this->app->getCachedRoutesPath())->willReturn(true);
+        $this->app->instance('files', $files);
+
+        foreach ($names as $missing) {
+            $cached = new \Illuminate\Routing\RouteCollection();
+            foreach ($routes as $name => $route) {
+                if ($name !== $missing) {
+                    $cached->add($route);
+                }
+            }
+            $router->setRoutes($cached);
+            self::assertSame('', $this->finishCommand(), $missing);
+        }
+    }
+
+    public function testDiscoveryPreservesCurrentCacheAndIgnoresUnrelatedCommands(): void
+    {
+        $files = $this->createMock(\Illuminate\Filesystem\Filesystem::class);
+        $files->expects(self::never())->method('delete');
+        $files->method('exists')->willReturn(true);
+        $this->app->instance('files', $files);
+        $this->app->instance('routes.cached', true);
+        self::assertSame('', $this->finishCommand());
+        $this->app['router']->setRoutes(new \Illuminate\Routing\RouteCollection());
+        self::assertSame('', $this->finishCommand('route:cache'));
+        self::assertSame('', $this->finishCommand('package:discover', 1));
+        $this->app->instance('routes.cached', false);
+        self::assertSame('', $this->finishCommand());
+    }
+
+    public function testDiscoveryWarnsOnlyWhenStaleCacheRemains(): void
+    {
+        $this->app->instance('routes.cached', true);
+        $this->app['router']->setRoutes(new \Illuminate\Routing\RouteCollection());
+        $files = $this->createMock(\Illuminate\Filesystem\Filesystem::class);
+        $files->method('exists')->willReturn(false, true, true);
+        $files->expects(self::once())->method('delete')->willReturn(false);
+        $this->app->instance('files', $files);
+        self::assertSame('', $this->finishCommand());
+        self::assertStringContainsString('./lnms route:clear', $this->finishCommand());
+    }
 }
