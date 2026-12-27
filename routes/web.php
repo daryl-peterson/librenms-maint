@@ -4,6 +4,9 @@ use DRP\Maint\DatabaseUpgradeController;
 use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('maint/branding', [SettingsController::class, 'appearance'])
+    ->middleware(['web', 'auth', 'can:plugin.admin'])->name('maint.appearance');
+
 Route::post('maint/branding', [SettingsController::class, 'branding'])
     ->middleware(['web', 'auth', 'can:plugin.admin'])->name('maint.branding');
 

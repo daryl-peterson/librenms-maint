@@ -24,15 +24,29 @@ final class SettingsController {
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
     }
 
+    public function appearance(): \Illuminate\View\View
+    {
+        $this->authorize();
+        $settings = Branding::display($this->plugins->getSettings(PluginProvider::NAME));
+        $settings['colors'] = Branding::palette(old('colors', $settings['colors']));
+
+        return view('maint::branding', $settings);
+    }
+
     public function branding(Request $request): RedirectResponse
     {
         $this->authorize();
         $fields = $request->validate([
+            'colors' => 'sometimes|array:' . implode(',', array_keys(Branding::COLORS)),
+            'colors.*' => ['required', 'string', 'regex:' . Branding::COLOR_PATTERN],
             'company_name' => 'present|nullable|string|max:120',
             'remove_logo' => 'sometimes|boolean',
             'logo' => 'bail|nullable|file|max:2048|mimetypes:image/png,image/jpeg,image/webp|dimensions:max_width=3000,max_height=3000|prohibited_if:remove_logo,1',
         ]);
         $changes = ['company_name' => trim($fields['company_name'] ?? '')];
+        if (isset($fields['colors'])) {
+            $changes['public_colors'] = Branding::palette($fields['colors']);
+        }
         if ($request->boolean('remove_logo')) {
             $changes['company_logo'] = null;
         } elseif ($request->hasFile('logo')) {
@@ -40,7 +54,7 @@ final class SettingsController {
         }
         DatabaseSettings::save($changes);
 
-        return redirect()->route('plugin.settings', ['plugin' => PluginProvider::NAME])
+        return redirect()->route('maint.appearance')
             ->with('branding_saved', __('Public page branding saved.'));
     }
 

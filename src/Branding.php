@@ -16,6 +16,29 @@ use Illuminate\Validation\ValidationException;
  * @since       0.0.1
  */
 final class Branding {
+    public const COLORS = [
+        'background' => '#f4f7fa', 'card' => '#ffffff',
+        'text' => '#172f43', 'secondary' => '#495f73',
+        'accent' => '#117a76', 'company' => '#0b6965',
+        'border' => '#d6e1e8', 'link' => '#096764',
+        'timeline' => '#137b77',
+    ];
+
+    public const COLOR_PATTERN = '/^#[a-fA-F0-9]{6}$/D';
+
+    public static function palette(mixed $saved): array
+    {
+        $colors = self::COLORS;
+        foreach ($colors as $key => $default) {
+            $value = $saved[$key] ?? null;
+            if (is_string($value) && preg_match(self::COLOR_PATTERN, $value)) {
+                $colors[$key] = $value;
+            }
+        }
+
+        return $colors;
+    }
+
 
     /**
      * Get the display settings for branding.
@@ -27,6 +50,7 @@ final class Branding {
      */
     public static function display(array $settings): array {
         return [
+            'colors' => self::palette($settings['public_colors'] ?? []),
             'companyName' => $settings['company_name'] ?? '',
             'companyLogo' => $settings['company_logo'] ?? null,
         ];

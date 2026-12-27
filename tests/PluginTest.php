@@ -605,10 +605,13 @@ final class PluginTest extends TestCase
         $size = getimagesizefromstring(base64_decode(explode(',', $settings['company_logo'])[1]));
         self::assertSame([480, 160], array_slice($size, 0, 2));
         $data = (new PluginSettings)->handle($settings);
-        $preview = view($data['content_view'], $data['settings'])->render();
+        $database = view($data['content_view'], $data['settings'])->render();
+        self::assertStringNotContainsString('Save branding', $database);
+        self::assertStringContainsString(route('maint.appearance'), $database);
+        $this->plugins->method('getSettings')->willReturnCallback($read);
+        $preview = $controller->appearance()->render();
         self::assertStringContainsString($settings['company_logo'], $preview);
         self::assertStringContainsString(route('maint.public'), $preview);
-        $this->plugins->method('getSettings')->willReturnCallback($read);
         $html = $this->customerPage()->getContent();
         self::assertStringContainsString('Fiber &amp; &lt;Co&gt;', $html);
         self::assertStringContainsString($settings['company_logo'], $html);
@@ -631,5 +634,26 @@ final class PluginTest extends TestCase
         $this->allowed = false;
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         (new SettingsController($this->plugins))->branding(request());
+    }
+    public function testPublicColorsAndValidation(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE plugins (plugin_id INTEGER PRIMARY KEY, version INTEGER, plugin_name TEXT, settings TEXT)');
+        DB::table('plugins')->insert(['version' => 2, 'plugin_name' => PluginProvider::NAME, 'settings' => '{}']);
+        $this->plugins->method('getSettings')->willReturnCallback(fn () => json_decode(DB::table('plugins')->value('settings'), true));
+        $controller = new SettingsController($this->plugins);
+        self::assertStringContainsString('background:#f4f7fa', $this->customerPage()->getContent());
+        $colors = ['background' => '#123456', 'text' => '#eeeeee', 'card' => '#234567'];
+        $save = fn ($palette) => $controller->branding(Request::create('/', 'POST', ['company_name' => 'Fiber', 'colors' => $palette]));
+        self::assertSame(route('maint.appearance'), $save($colors)->getTargetUrl());
+        $preview = $controller->appearance()->render();
+        $html = $this->customerPage()->getContent();
+        foreach ($colors as $color) {
+            self::assertStringContainsString($color, $preview);
+            self::assertStringContainsString($color, $html);
+        }
+        self::assertStringContainsString('Restore default colors', $preview);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $save(['background' => '#000000;display:none']);
     }
 }

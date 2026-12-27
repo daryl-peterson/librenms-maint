@@ -7,26 +7,26 @@
     <title>{{ $companyName !== '' ? $companyName . ' · ' : '' }}Service maintenance</title>
     <style>
         *{box-sizing:border-box}
-        body{margin:0;background:#f4f7fa;color:#172f43;font:16px/1.55 system-ui,sans-serif}
+        body{margin:0;background:{{ $colors['background'] }};color:{{ $colors['text'] }};font:16px/1.55 system-ui,sans-serif}
         main{max-width:840px;margin:auto;padding:clamp(18px,5vw,46px) 20px}
-        header{border-top:5px solid #117a76;padding:22px 0 4px}
-        .brand{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-bottom:16px;color:#0b6965;font-size:22px;font-weight:700;overflow-wrap:anywhere}
+        header{border-top:5px solid {{ $colors['accent'] }};padding:22px 0 4px}
+        .brand{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-bottom:16px;color:{{ $colors['company'] }};font-size:22px;font-weight:700;overflow-wrap:anywhere}
         .brand img{max-width:min(100%,240px);max-height:80px;object-fit:contain}
         h1,h2,h3,p{margin:0}
         h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.04em}
         h2{font-size:19px;margin:32px 0 10px}
         h3{font-size:21px;line-height:1.3;flex:1 1 240px}
-        article{border:1px solid #d6e1e8;border-radius:12px;padding:clamp(16px,4vw,28px);background:white;margin-bottom:16px;overflow-wrap:anywhere}
+        article{border:1px solid {{ $colors['border'] }};border-radius:12px;padding:clamp(16px,4vw,28px);background:{{ $colors['card'] }};margin-bottom:16px;overflow-wrap:anywhere}
         .heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
         .tag{font-size:14px;font-weight:650;border-radius:16px;padding:4px 12px;background:#fff2cf;color:#774600}
         .scheduled{color:#134f90;background:#e7f1ff}
         .completed{color:#076257;background:#dcf5ec}
-        small,time,footer,.window{color:#495f73;font-size:14px}
+        small,time,footer,.window{color:{{ $colors['secondary'] }};font-size:14px}
         .window{margin:8px 0 16px}
-        .update{border-left:3px solid #137b77;padding-left:14px;margin-top:16px}
+        .update{border-left:3px solid {{ $colors['timeline'] }};padding-left:14px;margin-top:16px}
         .update p{white-space:pre-wrap}
-        summary{cursor:pointer;color:#096764;font-weight:600;margin-top:18px}
-        footer{margin-top:26px;border-top:1px solid #d6e1e8;padding-top:16px}
+        summary{cursor:pointer;color:{{ $colors['link'] }};font-weight:600;margin-top:18px}
+        footer{margin-top:26px;border-top:1px solid {{ $colors['border'] }};padding-top:16px}
     </style>
 </head>
 <body>

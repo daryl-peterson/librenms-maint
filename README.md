@@ -72,21 +72,22 @@ Select **Delete** on an active item or in History to review its details. **Cance
 
 Customers can view scheduled work, current progress and maintenance completed in the past seven days. The page refreshes every minute without requiring a LibreNMS login. It displays times in your LibreNMS time zone.
 
-Open **Maintenance Notices → Public status page** or use the link in Settings. For a local installation at `http://local-libre.org`, use the following URLs.
+Open **Maintenance Notices → Public status page** or use the link on the Branding page. For a local installation at `http://local-libre.org`, use the following URLs.
 
 | Page | Example URL | Access |
 | --- | --- | --- |
 | Customer status | `http://local-libre.org/maintenance-status` | Anyone who can reach the page |
-| Branding settings | `http://local-libre.org/plugin/settings/maintenance-todos` | Plugin administrators |
+| Branding settings | `http://local-libre.org/maint/branding` | Plugin administrators |
 
 For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose only the read-only `/maintenance-status` path. Verify the page from outside your network before sharing the link.
 
 ### Customize the public page
 
-1. Open **Maintenance → Settings → Public maintenance page**.
+1. Open **Maintenance → Branding**.
 2. Enter a **Company name** to display it in the page header and browser title. Leave the field blank to hide the name.
 3. Choose a **Company logo** in PNG, JPEG or WebP format, up to 2 MB and 3000 × 3000 pixels. PHP GD resizes it proportionally to fit within 480 × 160 pixels. The page embeds the saved image, so no separate image host is needed.
-4. Select **Save branding**. Check the saved logo preview and open the public link above the form to verify the result.
+4. Choose page and card backgrounds, text, company name, accent, border, link and timeline colors. Check the live preview for readable contrast. **Restore default colors** resets the color controls without changing the name or logo.
+5. Select **Save branding**. Check the saved logo preview and open the public link above the form to verify the result.
 
 To replace a logo, upload a new file. To remove it, select **Remove saved logo** and save. Changing just the company name keeps the existing logo.
 
