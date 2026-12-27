@@ -42,6 +42,7 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
     });
 
+Route::get('maintenance-status/json', [\DRP\Maint\PublicStatusController::class, 'feed'])->name('maint.feed');
 Route::get('maintenance-status', \DRP\Maint\PublicStatusController::class)->name('maint.public');
 
 Route::middleware(['web', 'auth', 'can:plugin.admin'])

@@ -656,4 +656,38 @@ final class PluginTest extends TestCase
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         $save(['background' => '#000000;display:none']);
     }
+
+    public function testAnonymousFeedOnlyShowsCurrentlyPublishedData(): void
+    {
+        $feed = fn () => $this->app['router']->getRoutes()->match(Request::create('/maintenance-status/json'))->run();
+        self::assertSame(503, $feed()->status());
+        MaintenanceDatabase::upgrade();
+        self::assertSame([], $feed()->getData(true)['notices']);
+        $this->plugins->method('getSettings')->willReturn(['company_name' => 'Fiber', 'database_auth' => 'private-login']);
+        $items = new ItemController($this->plugins);
+        $progress = new \DRP\Maint\ProgressController($this->plugins);
+        foreach (['notice', 'todo', 'notice'] as $kind) {
+            $items->store(Request::create('/', 'POST', ['kind' => $kind, 'message' => 'private-message']));
+        }
+        $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'private-note']), 1);
+        $progress->store($this->publication('Starting soon'), 1);
+        $progress->store($this->publication('Work started', 'working'), 1);
+        $progress->store($this->publication('Tomorrow'), 3);
+        $this->allowed = false;
+        $response = $feed();
+        self::assertSame(200, $response->status());
+        self::assertSame('application/json', $response->headers->get('Content-Type'));
+        self::assertStringNotContainsString('private-', $response->getContent());
+        $data = $response->getData(true);
+        self::assertSame('Fiber', $data['branding']['company_name']);
+        self::assertSame(['working', 'scheduled'], array_column($data['notices'], 'status'));
+        self::assertSame(['Work started', 'Starting soon'], array_column($data['notices'][0]['updates'], 'message'));
+        self::assertSame('2026-12-28T10:30:00+00:00', $data['notices'][0]['starts_at']);
+        $this->allowed = true;
+        $progress->withdraw(3);
+        $items->complete(1);
+        self::assertSame(['completed'], array_column($feed()->getData(true)['notices'], 'status'));
+        DB::connection('maint')->table('maint_items')->where('id', 1)->update(['completed_at' => now()->subDays(8)]);
+        self::assertSame([], $feed()->getData(true)['notices']);
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace DRP\Maint;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
@@ -10,13 +11,23 @@ final class PublicStatusController
 {
     public function __invoke(PluginManagerInterface $plugins): Response
     {
+        return $this->respond($plugins, false);
+    }
+
+    public function feed(PluginManagerInterface $plugins): JsonResponse
+    {
+        return $this->respond($plugins, true);
+    }
+
+    private function respond(PluginManagerInterface $plugins, bool $json): Response|JsonResponse
+    {
         $headers = [
             'Cache-Control' => 'no-store, private',
             'X-Robots-Tag' => 'noindex, nofollow',
             'Content-Security-Policy' => "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         ];
         if (! $plugins->pluginEnabled(PluginProvider::NAME)) {
-            return new Response('Not found', 404, $headers);
+            return $json ? new JsonResponse(['error' => 'Not found'], 404, $headers) : new Response('Not found', 404, $headers);
         }
 
         try {
@@ -33,9 +44,17 @@ final class PublicStatusController
                     $current = $timeline->first();
 
                     return $current->completed_at ? 'Completed' : ($current->status === 'scheduled' ? 'Scheduled' : 'In progress');
-                });
+                })->map(fn ($timelines, $section) => $timelines->sortBy(
+                    fn ($events) => $section === 'Completed' ? $events->first()->completed_at : $events->first()->starts_at,
+                    SORT_REGULAR,
+                    $section === 'Completed'
+                ));
 
                 $branding = Branding::display($plugins->getSettings(PluginProvider::NAME));
+
+                if ($json) {
+                    return new JsonResponse(PublicStatusFeed::build($groups, $branding), 200, $headers);
+                }
 
                 return new Response(view('maint::public', $branding + ['groups' => $groups, 'states' => ProgressController::STATES])->render(), 200, $headers);
             }
@@ -43,6 +62,8 @@ final class PublicStatusController
             report($error);
         }
 
-        return new Response('Maintenance status is temporarily unavailable. Please try again later.', 503, $headers);
+        $message = 'Maintenance status is temporarily unavailable. Please try again later.';
+
+        return $json ? new JsonResponse(['error' => $message], 503, $headers) : new Response($message, 503, $headers);
     }
 }

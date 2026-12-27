@@ -79,7 +79,42 @@ Open **Maintenance Notices → Public status page** or use the link on the Brand
 | Customer status | `http://local-libre.org/maintenance-status` | Anyone who can reach the page |
 | Branding settings | `http://local-libre.org/maint/branding` | Plugin administrators |
 
-For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose only the read-only `/maintenance-status` path. Verify the page from outside your network before sharing the link.
+For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose the read-only `/maintenance-status` path and, if needed, `/maintenance-status/json`. Verify the page from outside your network before sharing the link.
+
+### Public JSON feed for WordPress
+
+Send an anonymous `GET` to `https://YOUR-PUBLIC-HOST/maintenance-status/json`. The local example is `http://local-libre.org/maintenance-status/json`. Copy the URL from **Maintenance → Branding → JSON feed**. No LibreNMS API token is required. The WordPress server must be able to reach the URL.
+
+The version 1 response includes `generated_at`, `timezone`, `branding` (company name, optional PNG data URI and colors) and a `notices` array. Each notice has an integer `id`, `title`, `status`, `status_label`, `starts_at`, `ends_at`, nullable `completed_at` and an `updates` array. Each update contains `status`, `status_label`, `message` and `created_at`, newest first. Timestamps use ISO 8601 with a UTC offset. Status values are `scheduled`, `working`, `checking`, `delayed` and `completed`.
+
+The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors, including 503, as unavailable.
+
+Example server-side WordPress shortcode for a plugin file. Replace the hostname, then add `[librenms_maintenance]` to a page.
+
+```php
+add_shortcode('librenms_maintenance', static function () {
+    $response = wp_safe_remote_get('https://YOUR-PUBLIC-HOST/maintenance-status/json', ['timeout' => 5]);
+    $unavailable = '<p>Maintenance status is temporarily unavailable.</p>';
+    if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+        return $unavailable;
+    }
+
+    $feed = json_decode(wp_remote_retrieve_body($response), true);
+    if (($feed['version'] ?? null) !== 1 || !is_array($feed['notices'] ?? null)) {
+        return $unavailable;
+    }
+
+    $html = '';
+    foreach ($feed['notices'] as $notice) {
+        $html .= '<article><h3>' . esc_html($notice['title']) . '</h3>';
+        $html .= '<strong>' . esc_html($notice['status_label']) . '</strong>';
+        $html .= '<p>' . esc_html($notice['starts_at'] . ' – ' . $notice['ends_at']) . '</p>';
+        $html .= '<p>' . esc_html($notice['updates'][0]['message'] ?? '') . '</p></article>';
+    }
+
+    return $html ?: '<p>No maintenance notices have been posted.</p>';
+});
+```
 
 ### Customize the public page
 

@@ -51,7 +51,7 @@
     @foreach (['In progress', 'Scheduled', 'Completed'] as $section)
         @continue(!$groups->has($section))
         <h2>{{ $section === 'Completed' ? 'Completed in the past 7 days' : $section }}</h2>
-        @foreach ($groups[$section]->sortBy(fn ($events) => $section === 'Completed' ? $events->first()->completed_at : $events->first()->starts_at, SORT_REGULAR, $section === 'Completed') as $events)
+        @foreach ($groups[$section] as $events)
             @php($latest = $events->first())
             <article>
                 <div class="heading">
