@@ -60,6 +60,7 @@ li{margin-bottom:8px}
 <ul>
 <li><strong>Branding</strong> now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. <strong>Settings</strong> contains the database configuration.</li>
 <li><strong>Public JSON feed</strong> exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.</li>
+<li><strong>Automatic route cache cleanup</strong> checks all 22 Maintenance routes after successful package discovery. If a route is missing, the plugin clears the stale cache and warns you if manual cleanup is needed.</li>
 <li><strong>Upgrading from v0.0.3</strong> requires no new database migration.</li>
 </ul>
 <p><strong>Upgrading from v0.0.2?</strong> After <a href="#update-the-plugin">updating the plugin</a>, open <strong>Maintenance → Settings → Test Migrations</strong>. Back up the plugin database and run the pending upgrade to create <code>maint_updates</code>. Existing notices stay private until you publish a customer update.</p>
