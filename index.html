@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreNMS Maintenance v0.0.4 · Project guide</title>
+<title>LibreNMS Maintenance v0.0.5 · Project guide</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
@@ -38,9 +38,9 @@ li{margin-bottom:8px}
 <header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
 <main>
 <nav aria-label="Contents"><ul>
-<li><a href="#librenms-maintenance-v004" id="toc-librenms-maintenance-v004">LibreNMS Maintenance v0.0.4</a>
+<li><a href="#librenms-maintenance-v005" id="toc-librenms-maintenance-v005">LibreNMS Maintenance v0.0.5</a>
 <ul>
-<li><a href="#new-in-v004" id="toc-new-in-v004">New in v0.0.4</a></li>
+<li><a href="#new-in-v005" id="toc-new-in-v005">New in v0.0.5</a></li>
 <li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
 <li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
 <li><a href="#update-the-plugin" id="toc-update-the-plugin">Update the plugin</a></li>
@@ -51,17 +51,13 @@ li{margin-bottom:8px}
 <li><a href="#development" id="toc-development">Development</a></li>
 </ul></li>
 </ul></nav>
-<article><h1 id="librenms-maintenance-v004">LibreNMS Maintenance v0.0.4</h1>
+<article><h1 id="librenms-maintenance-v005">LibreNMS Maintenance v0.0.5</h1>
 <p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
 <p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
 <p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
 <p><a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
-<h2 id="new-in-v004">New in v0.0.4</h2>
-<ul>
-<li><strong>Branding</strong> now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. <strong>Settings</strong> contains the database configuration.</li>
-<li><strong>Public JSON feed</strong> exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.</li>
-<li><strong>Automatic route cache cleanup</strong> checks all 22 Maintenance routes after successful package discovery. If a route is missing, the plugin clears the stale cache and warns you if manual cleanup is needed.</li>
-</ul>
+<h2 id="new-in-v005">New in v0.0.5</h2>
+<p><a href="releases/v0.0.5.md">Release notes</a> · Import LibreNMS schedules, review alert coverage and publish quick updates with service impact, overdue warnings and a completion message.</p>
 <p><strong>Updating from v0.0.4 or earlier?</strong> Back up the plugin database, open <strong>Maintenance → Settings → Test Migrations</strong> and select <strong>Run Database Upgrade</strong>. Existing notices inherit the most recent recorded maintenance window. Edit notices without dates to set their window.</p>
 <h2 id="install-from-packagist">Install from Packagist</h2>
 <p>Use <code>dev-main</code> to track the latest commit on the <code>main</code> branch indexed by <a href="https://packagist.org/packages/daryl-peterson/librenms-maint">Packagist</a>. This includes changes between tagged releases.</p>
@@ -95,6 +91,7 @@ li{margin-bottom:8px}
 <h3 id="after-updating">After updating</h3>
 <p>Open <strong>Maintenance → Settings</strong> and select <strong>Test Migrations</strong>. If migrations are pending, back up the plugin database, select <strong>Run Database Upgrade</strong>, then test again. Open <strong>Maintenance Notices</strong> and <strong>To-Dos</strong> to verify that your items load.</p>
 <h2 id="manage-notices-and-to-dos">Manage notices and to-dos</h2>
+<p>To reuse a native maintenance window, choose <strong>Maintenance Notices → Import LibreNMS schedule → Review schedule</strong>. Select one assigned device and review the proposed window, then select <strong>Import private notice</strong>. You need permission to view the schedule and device. A recurring schedule suggests the current or next occurrence. You can choose another covered window. Import copies the schedule ID and title into the internal message. Later changes to the schedule affect coverage checks but do not rewrite the notice.</p>
 <p>Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. <strong>Progress</strong> starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.</p>
 <p>Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.</p>
 <p>Select <strong>Edit</strong> beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select <strong>Save changes</strong> to update the existing item or <strong>Cancel</strong> to return without saving. Reopen a closed item from History before editing it.</p>
@@ -165,6 +162,7 @@ li{margin-bottom:8px}
 </tr>
 </tbody>
 </table>
+<p>Version 0.0.5 adds a boolean <code>overdue</code> on each notice and an optional <code>impact</code> on notices and updates. Impact values are <code>none</code>, <code>degraded</code>, <code>intermittent</code>, <code>outage</code> or null. A final update can have status <code>completed</code>. Internal notes and native identifiers remain private.</p>
 <p>The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with <code>"notices": []</code> means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open <strong>Maintenance → Settings → Test Migrations</strong> and check the database connection and pending upgrades.</p>
 <p>Example server-side WordPress shortcode for a plugin file. Replace the hostname, then add <code>[librenms_maintenance]</code> to a page.</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode php"><code class="sourceCode php"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>add_shortcode(<span class="st">&#39;librenms_maintenance&#39;</span><span class="ot">,</span> <span class="kw">static</span> <span class="kw">function</span> () {</span>
@@ -203,9 +201,10 @@ li{margin-bottom:8px}
 <li>In <strong>Maintenance → Settings</strong>, test migrations and apply the pending upgrade for <code>maint_updates</code>. Existing notices stay private.</li>
 <li>Open <strong>Maintenance Notices</strong>, post an internal notice and select <strong>Progress</strong>. <strong>Save internal note</strong> adds a private timeline entry.</li>
 <li>Under <strong>Customer update</strong>, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select <strong>Publish customer update</strong>. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.</li>
-<li>Use <strong>Progress</strong> again to publish changes. Choose <strong>Scheduled</strong>, <strong>In progress</strong>, <strong>Delayed</strong> or <strong>Verifying service</strong>. Status changes are manual. The newest update appears first, with earlier updates available below it.</li>
-<li><strong>Close notice</strong> marks a published notice completed for seven days. <strong>History → Progress</strong> retains the full timeline. <strong>Remove from public page</strong> hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.</li>
+<li>Use <strong>Quick update</strong> on the notice list or <strong>Progress</strong> to publish changes. Choose <strong>Scheduled</strong>, <strong>In progress</strong>, <strong>Delayed</strong> or <strong>Verifying service</strong>. Status changes are manual. The newest update appears first, with earlier updates available below it.</li>
+<li>To finish, write a final public message, review the impact and select <strong>Publish and close</strong>. This sets the status to Completed and records the actual finish. <strong>Close without message</strong> keeps the previous message. Completed notices remain public for seven days. <strong>History → Progress</strong> retains the full timeline. <strong>Remove from public page</strong> hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.</li>
 </ol>
+<p>The impact selector offers <strong>No impact</strong>, <strong>Degraded service</strong>, <strong>Intermittent connectivity</strong>, <strong>Outage</strong> or <strong>Not specified</strong>. An open notice becomes overdue after its expected finish. Review alert coverage and update the expected finish or close the work. Customers see warnings based on published times only.</p>
 <p>Public windows are independent of LibreNMS alert schedules. The page does not automatically publish those schedules or suppress alerts. Deleting a notice also deletes its progress records.</p>
 <h2 id="history">History</h2>
 <p>Open <strong>History</strong> to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.</p>

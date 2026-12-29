@@ -1,10 +1,18 @@
 <ul class="list-group">
     @forelse ($items->get($kind, []) as $item)
-        <li class="list-group-item">
+        <li class="list-group-item" id="{{ $kind }}-{{ $item->id }}">
             @include('maint::device')
             <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
             @if ($kind === 'notice')
                 @include('maint::window')
+                @if (\DRP\Maint\ProgressController::overdue($item))
+                    <p class="text-danger"><strong>{{ __('Overdue') }}</strong> · {{ __('The planned finish has passed. Check alert coverage and update customers.') }}</p>
+                @endif
+                @if ($item->published)
+                    <p>{{ __(\DRP\Maint\ProgressController::LABELS[$item->latest->status]) }}
+                        @if ($item->latest->impact) · {{ __(\DRP\Maint\ProgressController::IMPACTS[$item->latest->impact]) }} @endif
+                        · {{ $item->latest->created_at }}</p>
+                @endif
             @endif
             @if ($manage)
                 <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
@@ -15,9 +23,15 @@
                         <a class="btn btn-primary btn-xs" href="{{ route('maint.progress.show', $item->id) }}">{{ __('Progress') }}</a>
                     @endif
                     <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}">{{ __('Edit') }}</a>
-                    <button class="btn btn-default btn-xs" type="submit">{{ $kind === 'notice' ? __('Close notice') : __('Mark complete') }}</button>
+                    <button class="btn btn-default btn-xs" type="submit">{{ $kind === 'notice' ? __('Close without message') : __('Mark complete') }}</button>
                     <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}">{{ __('Delete') }}</a>
                 </form>
+                @if ($kind === 'notice')
+                    <details style="margin-top:10px" @if ((string) old('notice_id') === (string) $item->id) open @endif>
+                        <summary class="text-primary" style="cursor:pointer">{{ __('Quick update') }}</summary>
+                        @include('maint::customer-update', ['quick' => true, 'latest' => $item->latest])
+                    </details>
+                @endif
             @else
                 <small class="text-muted">{{ $item->created_at }}</small>
             @endif

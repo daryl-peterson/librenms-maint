@@ -38,7 +38,7 @@ final class PublicStatusController
                     ->where(fn ($query) => $query->whereNull('i.completed_at')
                         ->orWhere('i.completed_at', '>=', now()->subDays(7)))
                     ->orderByDesc('u.id')
-                    ->get(['u.item_id', 'u.title', 'u.status', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
+                    ->get(['u.item_id', 'u.title', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
                     ->groupBy('item_id');
                 $groups = $rows->groupBy(function ($timeline) {
                     $current = $timeline->first();
@@ -56,7 +56,7 @@ final class PublicStatusController
                     return new JsonResponse(PublicStatusFeed::build($groups, $branding), 200, $headers);
                 }
 
-                return new Response(view('maint::public', $branding + ['groups' => $groups, 'states' => ProgressController::STATES])->render(), 200, $headers);
+                return new Response(view('maint::public', $branding + ['groups' => $groups, 'states' => ProgressController::LABELS])->render(), 200, $headers);
             }
         } catch (\Throwable $error) {
             report($error);

@@ -8,6 +8,9 @@
             <a class="pull-right" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('View public page') }} ↗</a>
             <h1 class="h4">{{ __('Maintenance progress') }}</h1>
             <p><strong>{{ __('Internal notice') }}</strong> · {{ $item->message }}</p>
+            @if (\DRP\Maint\ProgressController::overdue($item))
+                <div class="alert alert-warning">{{ __('Overdue · Check alert coverage and update the expected finish or publish a completion message.') }}</div>
+            @endif
             @if ($latest)
                 <form method="post" action="{{ route('maint.progress.withdraw', $item->id) }}">
                     @csrf
@@ -29,45 +32,21 @@
                     <button class="btn btn-default" name="audience" value="internal">{{ __('Save internal note') }}</button>
                 </form>
                 <hr>
-                <form method="post" action="{{ route('maint.progress.store', $item->id) }}">
-                    @csrf
-                    <h2 class="h4">{{ __('Customer update') }}</h2>
-                    <p>{{ __('Anyone with the link can read these fields. This does not change LibreNMS alert schedules.') }}</p>
-                    <div class="form-group">
-                        <label for="title">{{ __('Affected service or area') }}</label>
-                        <input id="title" name="title" class="form-control" required maxlength="160" value="{{ old('title', $latest->title ?? '') }}">
-                    </div>
-                    <div class="row">
-                        @foreach (['starts_at' => 'Start', 'ends_at' => 'Expected finish'] as $key => $caption)
-                            <div class="form-group col-sm-4">
-                                <label for="{{ $key }}">{{ __($caption) }} ({{ config('app.timezone') }})</label>
-                                <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required value="{{ old($key, str_replace(' ', 'T', substr($item->$key ?? '', 0, 16))) }}">
-                            </div>
-                        @endforeach
-                        <div class="form-group col-sm-4">
-                            <label for="status">{{ __('Status') }}</label>
-                            <select class="form-control" name="status" id="status">
-                                @foreach ($states as $value => $text)
-                                    <option value="{{ $value }}" @selected(old('status', $latest->status ?? 'scheduled') === $value)>{{ __($text) }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="public-body">{{ __('Public update') }}</label>
-                        <textarea id="public-body" name="body" rows="3" required maxlength="2000" class="form-control">{{ old('audience') === 'public' ? old('body') : '' }}</textarea>
-                    </div>
-                    <button class="btn btn-primary" name="audience" value="public">{{ __('Publish customer update') }}</button>
-                    <p class="help-block">{{ __('Close the notice to mark the work completed on the public page.') }}</p>
-                </form>
+                <h2 class="h4">{{ __('Customer update') }}</h2>
+                @include('maint::customer-update', ['quick' => false])
             @endunless
             <h2 class="h4">{{ __('Progress history') }}</h2>
             @forelse ($updates as $update)
-                <div class="list-group-item">
+                @php($color = match ($update->status) {
+                    'scheduled' => '#2769b4', 'working' => '#b87405', 'delayed' => '#c43827',
+                    'checking' => '#7853ba', 'completed' => '#008360', default => '#758290',
+                })
+                <div class="list-group-item" style="border-left:3px solid {{ $color }};margin-left:6px">
+                    <span aria-hidden="true" style="position:absolute;left:-8px;top:14px;background:{{ $color }};width:13px;height:13px;border-radius:50%"></span>
                     <strong>{{ $update->status === 'internal' ? __('Internal') : ($update->published ? __('Public') : __('Withdrawn')) }}</strong>
                     · {{ $update->created_at }}
                     @if ($update->title)
-                        <div>{{ $update->title }} · {{ __($states[$update->status]) }} · {{ $update->starts_at }} – {{ $update->ends_at }}</div>
+                        <div>{{ $update->title }} · @if ($update->impact) {{ __(\DRP\Maint\ProgressController::IMPACTS[$update->impact]) }} · @endif {{ __($states[$update->status]) }} · {{ $update->starts_at }} – {{ $update->ends_at }}</div>
                     @endif
                     <div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $update->body }}</div>
                 </div>

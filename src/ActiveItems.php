@@ -31,11 +31,14 @@ final class ActiveItems {
         $devices = ItemDevices::visibleNames($rows);
         $items = $rows->groupBy('kind');
         $noticeIds = $items->get('notice', collect())->pluck('id');
-        $published = $noticeIds->isEmpty() ? collect() : DB::connection('maint')->table('maint_updates')
-            ->whereIn('item_id', $noticeIds)->where('published', true)->distinct()->pluck('item_id')->flip();
+        $updates = DB::connection('maint')->table('maint_updates');
+        $published = $noticeIds->isEmpty() ? collect() : (clone $updates)->whereIn('id',
+            $updates->whereIn('item_id', $noticeIds)->where('published', true)->groupBy('item_id')->selectRaw('MAX(id)')
+        )->get()->keyBy('item_id');
         NoticeSchedules::attach($items->get('notice', collect()), $devices);
         foreach ($items->get('notice', []) as $notice) {
-            $notice->published = $published->has($notice->id);
+            $notice->latest = $published->get($notice->id);
+            $notice->published = $notice->latest !== null;
         }
 
         return compact('items', 'devices');

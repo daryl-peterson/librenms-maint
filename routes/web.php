@@ -30,6 +30,7 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
     ->name('maint.items.')
     ->controller(\DRP\Maint\ItemController::class)
     ->group(function (): void {
+        Route::match(['get', 'post'], 'import', [\DRP\Maint\ScheduleImportController::class, '__invoke'])->name('import');
         Route::get('notices', 'index')->defaults('kind', 'notice')->name('notice');
         Route::get('todos', 'index')->defaults('kind', 'todo')->name('todo');
         Route::get('history', 'history')->name('history');

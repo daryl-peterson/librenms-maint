@@ -76,7 +76,7 @@ final class NoticeSchedules
         return CarbonImmutable::parse($date, config('app.timezone'))->utc();
     }
 
-    private static function covers(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool
+    public static function covers(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool
     {
         $from = CarbonImmutable::parse($schedule->getRawOriginal('start'), 'UTC');
         $until = CarbonImmutable::parse($schedule->getRawOriginal('end'), 'UTC');

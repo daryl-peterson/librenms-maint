@@ -19,6 +19,18 @@ final class ProgressController
 
     public const STATES = ['scheduled' => 'Scheduled', 'working' => 'In progress', 'delayed' => 'Delayed', 'checking' => 'Verifying service'];
 
+    public const LABELS = self::STATES + ['completed' => 'Completed'];
+    public const IMPACTS = [
+        'none' => 'No impact', 'degraded' => 'Degraded service',
+        'intermittent' => 'Intermittent connectivity', 'outage' => 'Outage',
+    ];
+
+    public static function overdue(object $item): bool
+    {
+        return ! $item->completed_at && $item->ends_at
+            && now(config('app.timezone'))->toDateTimeString() > $item->ends_at;
+    }
+
     public function __construct(private PluginManagerInterface $plugins)
     {
     }
@@ -40,24 +52,29 @@ final class ProgressController
 
         return view('maint::progress', [
             'item' => $item, 'updates' => $updates, 'latest' => $updates->firstWhere('published', true),
-            'states' => self::STATES,
+            'states' => self::LABELS,
         ]);
     }
 
     public function store(Request $request, int $id): RedirectResponse
     {
         $notice = $this->notice($id);
-        $public = $request->input('audience') === 'public';
-        $rules = ['audience' => 'required|in:public,internal', 'body' => 'required|string|max:2000'];
+        $complete = $request->input('audience') === 'complete';
+        $public = $complete || $request->input('audience') === 'public';
+        $rules = ['audience' => 'required|in:public,internal,complete', 'body' => 'required|string|max:2000'];
         if ($public) {
             $rules += self::WINDOW_RULES + [
                 'title' => 'required|string|max:160',
+                'impact' => 'nullable|string|in:' . implode(',', array_keys(self::IMPACTS)),
                 'status' => 'required|in:' . implode(',', array_keys(self::STATES)),
             ];
         }
         $fields = $request->validate($rules);
         unset($fields['audience']);
         if ($public) {
+            if ($complete) {
+                $fields['status'] = 'completed';
+            }
             foreach (['starts_at', 'ends_at'] as $date) {
                 $fields[$date] = str_replace('T', ' ', $fields[$date]) . ':00';
             }
@@ -66,12 +83,22 @@ final class ProgressController
         $db->transaction(function () use ($db, $notice, $id, $fields, $public) {
             abort_unless($notice->whereNull('completed_at')->lockForUpdate()->first(), 404);
             if ($public) {
-                $notice->update(['starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now()]);
+                $notice->update([
+                    'starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now(),
+                    'completed_at' => $fields['status'] === 'completed' ? now() : null,
+                ]);
             }
             $db->table('maint_updates')->insert($fields + [
                 'item_id' => $id, 'published' => $public, 'status' => 'internal', 'created_at' => now(),
             ]);
         });
+
+        if ($complete) {
+            return redirect()->route('maint.items.history');
+        }
+        if ($request->boolean('quick')) {
+            return redirect()->route('maint.items.notice')->withFragment('notice-' . $id);
+        }
 
         return redirect()->route('maint.progress.show', $id);
     }

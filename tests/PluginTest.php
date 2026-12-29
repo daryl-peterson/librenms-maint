@@ -748,6 +748,93 @@ final class PluginTest extends TestCase
         self::assertSame([], $feed()->getData(true)['notices']);
     }
 
+    public function testScheduleImportStaysPrivateAndChecksTargets(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT, location_id INTEGER)');
+        DB::statement('CREATE TABLE alert_schedule (schedule_id INTEGER PRIMARY KEY, title TEXT, start TEXT, end TEXT, behavior INTEGER, recurring INTEGER, recurring_day TEXT)');
+        DB::statement('CREATE TABLE alert_schedulables (schedule_id INTEGER, alert_schedulable_type TEXT, alert_schedulable_id INTEGER)');
+        DB::statement('CREATE TABLE locations (id INTEGER PRIMARY KEY)');
+        DB::statement('CREATE TABLE device_groups (id INTEGER PRIMARY KEY)');
+        DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'private.example']);
+        DB::table('alert_schedule')->insert([
+            'schedule_id' => 1, 'title' => 'Private schedule', 'start' => '2098-01-01 10:00:00',
+            'end' => '2098-01-31 11:00:00', 'behavior' => 1, 'recurring' => 1,
+        ]);
+        DB::table('alert_schedulables')->insert([
+            'schedule_id' => 1, 'alert_schedulable_type' => (new \App\Models\Device)->getMorphClass(),
+            'alert_schedulable_id' => 17,
+        ]);
+        $url = route('maint.items.import', ['schedule_id' => 1]);
+        $run = function ($method, $params = []) use ($url) {
+            $request = Request::create($url, $method, $params);
+            $this->app->instance('request', $request);
+
+            return $this->app['router']->getRoutes()->match($request)->run();
+        };
+        $html = $run('GET')->render();
+        self::assertStringContainsString('2098-01-01T11:00', $html);
+        self::assertStringContainsString('private.example', $html);
+        $fields = ['device_id' => 17, 'starts_at' => '2098-01-01T10:00', 'ends_at' => '2098-01-01T11:00'];
+        foreach ([['device_id' => 18], ['ends_at' => '2098-01-01T11:01']] as $invalid) {
+            try {
+                $run('POST', $invalid + $fields);
+                self::fail('Invalid schedule imported');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey('schedule_id', $error->errors());
+            }
+        }
+        $run('POST', $fields);
+        self::assertStringContainsString('Private schedule', $this->renderItems('notice'));
+        self::assertStringNotContainsString('Private schedule', $this->customerPage()->getContent());
+        self::assertSame(0, DB::connection('maint')->table('maint_updates')->count());
+        DB::table('alert_schedule')->update(['recurring' => 0, 'end' => '2098-01-02 11:00:00']);
+        self::assertStringContainsString('2098-01-02T11:00', $run('GET')->render());
+        $longer = ['ends_at' => '2098-01-02T11:00'] + $fields;
+        $run('POST', $longer);
+        self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $run('POST', $fields);
+    }
+
+    public function testImpactOverdueQuickUpdateAndCompletion(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $items = new ItemController($this->plugins);
+        $items->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => 'notice', 'message' => 'Private device']));
+        $progress = new \DRP\Maint\ProgressController($this->plugins);
+        $post = $this->publication('Repairing fiber', 'working');
+        $post->merge(['impact' => 'outage', 'quick' => 1, 'starts_at' => '2020-01-01T09:00', 'ends_at' => '2020-01-01T10:00']);
+        self::assertStringEndsWith('#notice-1', $progress->store($post, 1)->getTargetUrl());
+        self::assertStringContainsString('Quick update', $this->renderItems('notice'));
+        self::assertStringContainsString('Overdue', $this->renderItems('notice'));
+        $page = $this->customerPage()->getContent();
+        self::assertStringContainsString('Overdue', $page);
+        self::assertStringContainsString('Outage', $page);
+        $post->merge(['audience' => 'complete', 'impact' => 'invalid', 'body' => 'Do not publish']);
+        try {
+            $progress->store($post, 1);
+            self::fail('Invalid impact was published');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertArrayHasKey('impact', $error->errors());
+        }
+        self::assertNull(DB::connection('maint')->table('maint_items')->value('completed_at'));
+        self::assertStringNotContainsString('Do not publish', $this->customerPage()->getContent());
+        $post->merge(['audience' => 'complete', 'impact' => 'none', 'body' => 'Service restored']);
+        $progress->store($post, 1);
+        $page = $this->customerPage()->getContent();
+        self::assertStringNotContainsString('Overdue', $page);
+        self::assertStringContainsString('Service restored', $page);
+        self::assertStringContainsString('Earlier updates (1)', $page);
+        $response = (new \DRP\Maint\PublicStatusController())->feed($this->plugins);
+        $notice = $response->getData(true)['notices'][0];
+        self::assertSame('completed', $notice['status']);
+        self::assertFalse($notice['overdue']);
+        self::assertSame(['none', 'outage'], array_column($notice['updates'], 'impact'));
+        self::assertStringNotContainsString('Private device', $response->getContent());
+        self::assertStringContainsString('Service restored', $progress->show(1)->render());
+    }
+
     private function finishCommand(string $command = 'package:discover', int $code = 0): string
     {
         $output = new \Symfony\Component\Console\Output\BufferedOutput();

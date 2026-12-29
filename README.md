@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.4
+# LibreNMS Maintenance v0.0.5
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,11 +8,9 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
-## New in v0.0.4
+## New in v0.0.5
 
-- **Branding** now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. **Settings** contains the database configuration.
-- **Public JSON feed** exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.
-- **Automatic route cache cleanup** checks all 22 Maintenance routes after successful package discovery. If a route is missing, the plugin clears the stale cache and warns you if manual cleanup is needed.
+[Release notes](releases/v0.0.5.md) · Import LibreNMS schedules, review alert coverage and publish quick updates with service impact, overdue warnings and a completion message.
 
 **Updating from v0.0.4 or earlier?** Back up the plugin database, open **Maintenance → Settings → Test Migrations** and select **Run Database Upgrade**. Existing notices inherit the most recent recorded maintenance window. Edit notices without dates to set their window.
 
@@ -76,6 +74,9 @@ Open **Maintenance → Settings** and select **Test Migrations**. If migrations 
 
 ## Manage notices and to-dos
 
+To reuse a native maintenance window, choose **Maintenance Notices → Import LibreNMS schedule → Review schedule**. Select one assigned device and review the proposed window, then select **Import private notice**. You need permission to view the schedule and device. A recurring schedule suggests the current or next occurrence. You can choose another covered window. Import copies the schedule ID and title into the internal message. Later changes to the schedule affect coverage checks but do not rewrite the notice.
+
+
 Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. **Progress** starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.
 
 Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.
@@ -119,6 +120,8 @@ Read `notices[].updates[0].message` for the most recent customer update. Use the
 | `delayed` | Delayed |
 | `checking` | Verifying service |
 | `completed` | Completed |
+
+Version 0.0.5 adds a boolean `overdue` on each notice and an optional `impact` on notices and updates. Impact values are `none`, `degraded`, `intermittent`, `outage` or null. A final update can have status `completed`. Internal notes and native identifiers remain private.
 
 The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open **Maintenance → Settings → Test Migrations** and check the database connection and pending upgrades.
 
@@ -164,8 +167,10 @@ To replace a logo, upload a new file. To remove it, select **Remove saved logo**
 1. In **Maintenance → Settings**, test migrations and apply the pending upgrade for `maint_updates`. Existing notices stay private.
 2. Open **Maintenance Notices**, post an internal notice and select **Progress**. **Save internal note** adds a private timeline entry.
 3. Under **Customer update**, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select **Publish customer update**. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.
-4. Use **Progress** again to publish changes. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual. The newest update appears first, with earlier updates available below it.
-5. **Close notice** marks a published notice completed for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
+4. Use **Quick update** on the notice list or **Progress** to publish changes. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual. The newest update appears first, with earlier updates available below it.
+5. To finish, write a final public message, review the impact and select **Publish and close**. This sets the status to Completed and records the actual finish. **Close without message** keeps the previous message. Completed notices remain public for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
+
+The impact selector offers **No impact**, **Degraded service**, **Intermittent connectivity**, **Outage** or **Not specified**. An open notice becomes overdue after its expected finish. Review alert coverage and update the expected finish or close the work. Customers see warnings based on published times only.
 
 Public windows are independent of LibreNMS alert schedules. The page does not automatically publish those schedules or suppress alerts. Deleting a notice also deletes its progress records.
 

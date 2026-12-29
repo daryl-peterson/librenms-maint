@@ -24,6 +24,14 @@
         small,time,footer,.window{color:{{ $colors['secondary'] }};font-size:14px}
         .window{margin:8px 0 16px}
         .update{border-left:3px solid {{ $colors['timeline'] }};padding-left:14px;margin-top:16px}
+        .update{position:relative;margin-left:6px}
+        .update::before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--event,#b87405);box-shadow:0 0 0 3px {{ $colors['card'] }}}
+        [data-state=completed]{--event:#008360}
+        [data-state=scheduled]{--event:#2769b4}
+        [data-state=checking]{--event:#7853ba}
+        [data-state=delayed]{--event:#c43827}
+        .overdue,.tag.delayed{color:#922912;background:#ffede6}
+        .overdue{border-radius:8px;padding:8px 12px;font-weight:600;margin:12px 0}
         .update p{white-space:pre-wrap}
         summary{cursor:pointer;color:{{ $colors['link'] }};font-weight:600;margin-top:18px}
         footer{margin-top:26px;border-top:1px solid {{ $colors['border'] }};padding-top:16px}
@@ -58,20 +66,26 @@
                     <h3>{{ $latest->title }}</h3>
                     <span class="tag {{ $latest->completed_at ? 'completed' : $latest->status }}">{{ $latest->completed_at ? 'Completed' : $states[$latest->status] }}</span>
                 </div>
+                @if (\DRP\Maint\ProgressController::overdue($latest))
+                    <p class="overdue">Overdue · The planned finish has passed. Completion has not been confirmed.</p>
+                @endif
+                @if ($latest->impact)
+                    <p><strong>Service impact</strong> · {{ \DRP\Maint\ProgressController::IMPACTS[$latest->impact] }}</p>
+                @endif
                 <p class="window">Planned window · {{ \Carbon\Carbon::parse($latest->starts_at)->format('M j, Y H:i') }} – {{ \Carbon\Carbon::parse($latest->ends_at)->format('M j, Y H:i') }}</p>
                 @if ($latest->completed_at)
                     <strong>Maintenance completed · {{ $latest->completed_at }}</strong>
                 @endif
-                <div class="update">
-                    <time>Latest update · {{ $latest->created_at }}</time>
+                <div class="update" data-state="{{ $latest->status }}">
+                    <time>Latest update · {{ $latest->created_at }} · {{ $states[$latest->status] }}</time>
                     <p>{{ $latest->body }}</p>
                 </div>
                 @if ($events->count() > 1)
                     <details>
                         <summary>Earlier updates ({{ $events->count() - 1 }})</summary>
                         @foreach ($events->skip(1) as $event)
-                            <div class="update">
-                                <time>{{ $event->created_at }} · {{ $states[$event->status] }}</time>
+                            <div class="update" data-state="{{ $event->status }}">
+                                <time>{{ $event->created_at }} · {{ $states[$event->status] }} @if ($event->impact) · {{ \DRP\Maint\ProgressController::IMPACTS[$event->impact] }} @endif</time>
                                 <p>{{ $event->body }}</p>
                             </div>
                         @endforeach

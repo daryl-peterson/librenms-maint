@@ -33,6 +33,9 @@
                         @else
                             <input type="hidden" name="kind" value="{{ $kind }}">
                         @endisset
+                        @if ($kind === 'notice' && ! isset($editing))
+                            <p><a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a></p>
+                        @endif
                         <div class="form-group">
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
                             <select id="maint-{{ $kind }}-device" name="device_id" class="form-control">
@@ -50,7 +53,7 @@
                                     <div class="form-group col-sm-6">
                                         <label for="{{ $key }}">{{ __($caption) }} ({{ config('app.timezone') }})</label>
                                         <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required
-                                            value="{{ old($key, str_replace(' ', 'T', substr($editing->$key ?? '', 0, 16))) }}">
+                                            value="{{ old('notice_id') ? '' : old($key, str_replace(' ', 'T', substr($editing->$key ?? '', 0, 16))) }}">
                                     </div>
                                 @endforeach
                             </div>

@@ -28,6 +28,8 @@ enum MaintenanceDatabase: string
 
     private const WINDOWS = '2026_12_28_000001_add_notice_windows';
 
+    private const IMPACT = '2026_12_28_000002_add_service_impact';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -56,6 +58,8 @@ enum MaintenanceDatabase: string
             $exists = $schema->hasTable('maint_items');
             if (! in_array(self::INITIAL, $files, true) || ! in_array(self::DEVICE, $files, true)
                 || ($exists && $schema->hasColumn('maint_items', 'device_id')) !== in_array(self::DEVICE, $ran, true)
+                || ! in_array(self::IMPACT, $files, true)
+                || ($schema->hasTable('maint_updates') && $schema->hasColumn('maint_updates', 'impact')) !== in_array(self::IMPACT, $ran, true)
                 || ! in_array(self::WINDOWS, $files, true)
                 || ($exists && $schema->hasColumn('maint_items', 'starts_at')) !== in_array(self::WINDOWS, $ran, true)
                 || ($exists && $schema->hasColumn('maint_items', 'ends_at')) !== in_array(self::WINDOWS, $ran, true)
