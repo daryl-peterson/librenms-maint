@@ -44,6 +44,18 @@
                                 @endif
                             </select>
                         </div>
+                        @if ($kind === 'notice')
+                            <div class="row">
+                                @foreach (['starts_at' => 'Start date and time', 'ends_at' => 'Stop date and time'] as $key => $caption)
+                                    <div class="form-group col-sm-6">
+                                        <label for="{{ $key }}">{{ __($caption) }} ({{ config('app.timezone') }})</label>
+                                        <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required
+                                            value="{{ old($key, str_replace(' ', 'T', substr($editing->$key ?? '', 0, 16))) }}">
+                                    </div>
+                                @endforeach
+                            </div>
+                            <p class="help-block">{{ __('Matching LibreNMS schedules appear after saving. Publish changes to customer times through Progress.') }}</p>
+                        @endif
                         <label class="sr-only" for="maint-{{ $kind }}">{{ __($label) }}</label>
                         <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('message', $editing->message ?? '') }}</textarea>
                         <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : ($kind === 'notice' ? __('Post notice') : __('Add to-do')) }}</button>

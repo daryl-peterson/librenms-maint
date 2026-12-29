@@ -41,7 +41,7 @@
                         @foreach (['starts_at' => 'Start', 'ends_at' => 'Expected finish'] as $key => $caption)
                             <div class="form-group col-sm-4">
                                 <label for="{{ $key }}">{{ __($caption) }} ({{ config('app.timezone') }})</label>
-                                <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required value="{{ old($key, $latest ? str_replace(' ', 'T', substr($latest->$key, 0, 16)) : '') }}">
+                                <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required value="{{ old($key, str_replace(' ', 'T', substr($item->$key ?? '', 0, 16))) }}">
                             </div>
                         @endforeach
                         <div class="form-group col-sm-4">

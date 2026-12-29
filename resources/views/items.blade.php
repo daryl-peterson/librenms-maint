@@ -3,6 +3,9 @@
         <li class="list-group-item">
             @include('maint::device')
             <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
+            @if ($kind === 'notice')
+                @include('maint::window')
+            @endif
             @if ($manage)
                 <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
                     @csrf

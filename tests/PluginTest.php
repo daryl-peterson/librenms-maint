@@ -15,6 +15,8 @@ use PHPUnit\Framework\TestCase;
 
 final class PluginTest extends TestCase
 {
+    private const WINDOW = ['starts_at' => '2026-12-28T10:30', 'ends_at' => '2026-12-28T11:30'];
+
     private Application $app;
     private PluginManagerInterface $plugins;
     private User $user;
@@ -95,7 +97,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
         foreach (['notice' => '<switch>', 'todo' => 'Check uplink'] as $kind => $message) {
-            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message')));
+            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message') + self::WINDOW));
             self::assertSame(route("maint.items." . $kind), $response->getTargetUrl());
         }
         $html = $this->renderItems('notice');
@@ -143,7 +145,7 @@ final class PluginTest extends TestCase
         DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
         $controller = new ItemController($this->plugins);
         $post = fn ($kind) => $controller->store(Request::create('/', 'POST', [
-            'kind' => $kind, 'message' => 'Check fiber', 'device_id' => '17',
+            ...self::WINDOW, 'kind' => $kind, 'message' => 'Check fiber', 'device_id' => '17',
         ]));
         $post('notice');
         $post('todo');
@@ -260,7 +262,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
         foreach (['notice' => 'Fiber work', 'todo' => 'Check rack'] as $kind => $message) {
-            $controller->store(Request::create('/', 'POST', compact('kind', 'message')));
+            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + self::WINDOW));
         }
         $html = $notices->getView(request())->render();
         self::assertStringContainsString(route("maint.items.notice"), $html);
@@ -292,30 +294,85 @@ final class PluginTest extends TestCase
         DB::statement('CREATE TABLE locations (id INTEGER PRIMARY KEY)');
         DB::statement('CREATE TABLE device_groups (id INTEGER PRIMARY KEY)');
         (new ItemController($this->plugins))->store(Request::create('/', 'POST', [
-            'kind' => 'notice', 'message' => 'Upgrade', 'device_id' => 17,
+            ...self::WINDOW, 'kind' => 'notice', 'message' => 'Upgrade', 'device_id' => 17,
         ]));
         $render = function () {
             $this->app->forgetInstance(\LibreNMS\Cache\DeviceMaintenanceCache::class);
 
             return app(\DRP\Maint\NoticeWidget::class)->getView(request())->render();
         };
-        self::assertStringContainsString('No active maintenance window', $render());
+        self::assertStringContainsString('No maintenance window covers', $render());
         DB::table('alert_schedule')->insert([
-            'schedule_id' => 1, 'start' => now('UTC')->subHour(), 'end' => now('UTC')->addHour(),
+            'schedule_id' => 1, 'start' => '2026-12-28 10:00:00', 'end' => '2026-12-28 12:00:00',
             'behavior' => 1, 'recurring' => 0,
         ]);
-        self::assertStringContainsString('No active maintenance window', $render());
+        self::assertStringContainsString('No maintenance window covers', $render());
         DB::table('alert_schedulables')->insert([
             'schedule_id' => 1, 'alert_schedulable_type' => (new \App\Models\Device)->getMorphClass(),
             'alert_schedulable_id' => 17,
         ]);
         self::assertStringNotContainsString('Reminder', $render());
-        DB::table('alert_schedule')->update(['behavior' => 2]);
+        self::assertStringContainsString('LibreNMS maintenance #1', $render());
+        config(['app.timezone' => 'America/Chicago']);
+        self::assertStringNotContainsString('LibreNMS maintenance #1', $render());
+        DB::table('alert_schedule')->update(['start' => '2026-12-28 16:30:00', 'end' => '2026-12-28 17:30:00']);
+        self::assertStringContainsString('LibreNMS maintenance #1', $render());
+        config(['app.timezone' => 'UTC']);
+        DB::table('alert_schedule')->update(['behavior' => 2, 'start' => '2026-12-28 10:00:00', 'end' => '2026-12-28 12:00:00']);
         self::assertStringNotContainsString('Reminder', $render());
         DB::table('alert_schedule')->update(['behavior' => 3]);
         self::assertStringContainsString('still runs alerts', $render());
-        DB::table('alert_schedule')->update(['behavior' => 1, 'start' => now('UTC')->addMinutes(10)]);
-        self::assertStringContainsString('No active maintenance window', $render());
+        DB::table('alert_schedule')->update(['behavior' => 1, 'start' => '2026-12-28 10:45:00']);
+        self::assertStringContainsString('No maintenance window covers', $render());
+        DB::table('alert_schedule')->update(['start' => '2026-12-01 10:00:00', 'recurring' => 1, 'recurring_day' => '2']);
+        self::assertStringNotContainsString('LibreNMS maintenance #1', $render());
+        DB::table('alert_schedule')->update(['recurring_day' => '1']);
+        self::assertStringContainsString('LibreNMS maintenance #1', $render());
+        DB::table('locations')->insert(['id' => 2]);
+        DB::table('devices')->update(['location_id' => 2]);
+        DB::table('alert_schedulables')->update(['alert_schedulable_type' => (new \App\Models\Location)->getMorphClass(), 'alert_schedulable_id' => 2]);
+        self::assertStringContainsString('LibreNMS maintenance #1', $render());
+        DB::statement('CREATE TABLE device_group_device (device_group_id INTEGER, device_id INTEGER)');
+        DB::table('device_groups')->insert(['id' => 2]);
+        DB::table('device_group_device')->insert(['device_group_id' => 2, 'device_id' => 17]);
+        DB::table('alert_schedulables')->update(['alert_schedulable_type' => (new \App\Models\DeviceGroup)->getMorphClass()]);
+        self::assertStringContainsString('LibreNMS maintenance #1', $render());
+        DB::table('alert_schedule')->delete();
+        self::assertStringNotContainsString('LibreNMS maintenance #1', $render());
+    }
+
+    public function testNoticeWindowValidationAndPublication(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $controller = new ItemController($this->plugins);
+        $input = ['kind' => 'notice', 'message' => 'Upgrade'];
+        foreach ([[], ['ends_at' => self::WINDOW['starts_at']] + self::WINDOW, ['starts_at' => '2026-12-29T12:00'] + self::WINDOW] as $dates) {
+            try {
+                $controller->store(Request::create('/', 'POST', $input + $dates));
+                self::fail('Invalid window saved');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey('ends_at', $error->errors());
+            }
+        }
+        $controller->store(Request::create('/', 'POST', $input + ['starts_at' => '2026-12-27T23:00'] + self::WINDOW));
+        $progress = new \DRP\Maint\ProgressController($this->plugins);
+        self::assertStringContainsString('2026-12-27T23:00', $progress->show(1)->render());
+        $progress->store($this->publication('test'), 1);
+        self::assertSame('2026-12-28 10:30:00', DB::connection('maint')->table('maint_items')->value('starts_at'));
+        self::assertStringNotContainsString('datetime-local', $this->renderItems('todo'));
+    }
+
+    public function testMigrationRestoresExistingWindow(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $db = DB::connection('maint');
+        $migration = require __DIR__ . '/../database/migrations/2026_12_28_000001_add_notice_windows.php';
+        $migration->down();
+        $db->table('maint_items')->insert(['kind' => 'notice', 'message' => 'Existing']);
+        $db->table('maint_updates')->insert(['item_id' => 1, 'status' => 'scheduled', 'body' => 'Public',
+            'created_at' => now(), 'starts_at' => '2026-12-28 10:30:00', 'ends_at' => '2026-12-28 11:30:00']);
+        $migration->up();
+        self::assertSame('2026-12-28 11:30:00', $db->table('maint_items')->value('ends_at'));
     }
 
     public function testHistoryOnlyShowsFinishedWorkNewestFirst(): void
@@ -328,7 +385,7 @@ final class PluginTest extends TestCase
         DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT)');
         DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
         foreach (['notice' => '<splice>', 'todo' => 'Verify link'] as $kind => $message) {
-            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['device_id' => 17]));
+            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + self::WINDOW + ['device_id' => 17]));
         }
         $controller->complete(2);
         self::assertStringNotContainsString('splice', $render());
@@ -420,7 +477,7 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('Save changes', $html);
             self::assertStringContainsString('Cancel', $html);
             $update = Request::create(route('maint.items.update', $id), 'PATCH', [
-                'message' => "Updated $kind", 'device_id' => 18, 'kind' => 'invalid',
+                ...self::WINDOW, 'message' => "Updated $kind", 'device_id' => 18, 'kind' => 'invalid',
             ]);
             $this->app->instance('request', $update);
             $response = $this->app['router']->getRoutes()->match($update)->run();
@@ -429,7 +486,7 @@ final class PluginTest extends TestCase
             self::assertSame("Updated $kind", $row->message);
             self::assertSame(18, $row->device_id);
             self::assertSame('2025-01-01 00:00:00', $row->created_at);
-            $controller->update(Request::create('/', 'PATCH', ['message' => 'General', 'device_id' => null]), $id);
+            $controller->update(Request::create('/', 'PATCH', [...self::WINDOW, 'message' => 'General', 'device_id' => null]), $id);
             self::assertNull(DB::connection('maint')->table('maint_items')->find($id)->device_id);
         }
         self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
@@ -439,7 +496,7 @@ final class PluginTest extends TestCase
     {
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
-        $controller->store(Request::create('/', 'POST', ['kind' => 'notice', 'message' => 'Original']));
+        $controller->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => 'notice', 'message' => 'Original']));
         $controller->complete(1);
         try {
             $controller->update(Request::create('/', 'PATCH', ['message' => 'Changed']), 1);
@@ -466,7 +523,7 @@ final class PluginTest extends TestCase
         $controller->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Keep']));
         foreach (['notice', 'todo'] as $kind) {
             foreach ([false, true] as $closed) {
-                $controller->store(Request::create('/', 'POST', ['kind' => $kind, 'message' => '<review>']));
+                $controller->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => $kind, 'message' => '<review>']));
                 $id = (clone $table)->max('id');
                 if ($closed) {
                     $controller->complete($id);
@@ -532,7 +589,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $items = new ItemController($this->plugins);
         $progress = new \DRP\Maint\ProgressController($this->plugins);
-        $items->store(Request::create('/', 'POST', ['kind' => 'notice', 'message' => 'Private router name']));
+        $items->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => 'notice', 'message' => 'Private router name']));
         $items->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Private checklist']));
         self::assertStringContainsString('Publish customer update', $progress->show(1)->render());
         $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'Staff log']), 1);
@@ -667,7 +724,7 @@ final class PluginTest extends TestCase
         $items = new ItemController($this->plugins);
         $progress = new \DRP\Maint\ProgressController($this->plugins);
         foreach (['notice', 'todo', 'notice'] as $kind) {
-            $items->store(Request::create('/', 'POST', ['kind' => $kind, 'message' => 'private-message']));
+            $items->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => $kind, 'message' => 'private-message']));
         }
         $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'private-note']), 1);
         $progress->store($this->publication('Starting soon'), 1);

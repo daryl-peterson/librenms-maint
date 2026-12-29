@@ -13,9 +13,8 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 - **Branding** now has its own administrator page with a live preview and nine color controls. Existing logos and company names carry over. **Settings** contains the database configuration.
 - **Public JSON feed** exposes the same published notices and progress updates as the customer page. WordPress can fetch it without a LibreNMS login or API token.
 - **Automatic route cache cleanup** checks all 22 Maintenance routes after successful package discovery. If a route is missing, the plugin clears the stale cache and warns you if manual cleanup is needed.
-- **Upgrading from v0.0.3** requires no new database migration.
 
-**Upgrading from v0.0.2?** After [updating the plugin](#update-the-plugin), open **Maintenance → Settings → Test Migrations**. Back up the plugin database and run the pending upgrade to create `maint_updates`. Existing notices stay private until you publish a customer update.
+**Updating from v0.0.4 or earlier?** Back up the plugin database, open **Maintenance → Settings → Test Migrations** and select **Run Database Upgrade**. Existing notices inherit the most recent recorded maintenance window. Edit notices without dates to set their window.
 
 ## Install from Packagist
 
@@ -76,6 +75,8 @@ If discovery was skipped, you pulled a linked checkout, a URL changed without a 
 Open **Maintenance → Settings** and select **Test Migrations**. If migrations are pending, back up the plugin database, select **Run Database Upgrade**, then test again. Open **Maintenance Notices** and **To-Dos** to verify that your items load.
 
 ## Manage notices and to-dos
+
+Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. **Progress** starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.
 
 Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.
 
@@ -178,7 +179,7 @@ Select **Reopen notice** or **Reopen to-do** to restore the original item and de
 
 In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Dos**. Both widgets require plugin administrator access. Use **Manage notices** or **Manage to-dos** to post or close items. Completed items disappear on refresh.
 
-Select a device when posting a notice. On each page load or widget refresh, LibreNMS checks current maintenance for that device, including group and location assignments. A reminder at the bottom links to scheduled maintenance unless an active window skips or mutes alerts. Future windows, windows that run alerts, and unverified devices keep the reminder visible.
+Select a device when posting a notice. Each refresh matches the full planned window to one-time and recurring LibreNMS schedules assigned directly or through a device group or location. Expand a matching schedule to see its ID, title, alert behavior and dates. Matches reflect current assignments, including in History. The reminder remains when coverage is partial, unverified or a matching schedule runs alerts. A future schedule using Skip Alerts or Mute Alerts can cover the notice before work begins.
 
 Posting a notice does not change alert behavior. Use **Open scheduled maintenance** to assign the affected devices and set the alert behavior in LibreNMS.
 

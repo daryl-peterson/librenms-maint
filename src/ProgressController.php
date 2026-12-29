@@ -12,6 +12,11 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class ProgressController
 {
+    public const WINDOW_RULES = [
+        'starts_at' => 'required|date_format:Y-m-d\TH:i',
+        'ends_at' => 'required|date_format:Y-m-d\TH:i|after:starts_at',
+    ];
+
     public const STATES = ['scheduled' => 'Scheduled', 'working' => 'In progress', 'delayed' => 'Delayed', 'checking' => 'Verifying service'];
 
     public function __construct(private PluginManagerInterface $plugins)
@@ -45,10 +50,8 @@ final class ProgressController
         $public = $request->input('audience') === 'public';
         $rules = ['audience' => 'required|in:public,internal', 'body' => 'required|string|max:2000'];
         if ($public) {
-            $rules += [
+            $rules += self::WINDOW_RULES + [
                 'title' => 'required|string|max:160',
-                'starts_at' => 'required|date_format:Y-m-d\TH:i',
-                'ends_at' => 'required|date_format:Y-m-d\TH:i|after:starts_at',
                 'status' => 'required|in:' . implode(',', array_keys(self::STATES)),
             ];
         }
@@ -62,6 +65,9 @@ final class ProgressController
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id, $fields, $public) {
             abort_unless($notice->whereNull('completed_at')->lockForUpdate()->first(), 404);
+            if ($public) {
+                $notice->update(['starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now()]);
+            }
             $db->table('maint_updates')->insert($fields + [
                 'item_id' => $id, 'published' => $public, 'status' => 'internal', 'created_at' => now(),
             ]);

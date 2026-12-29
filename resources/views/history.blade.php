@@ -20,6 +20,9 @@
                                     <strong>{{ $item->kind === 'notice' ? __('Closed maintenance notice') : __('Completed to-do') }}</strong>
                                     @include('maint::device')
                                 </p>
+                                @if ($item->kind === 'notice')
+                                    @include('maint::window')
+                                @endif
                                 <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
                                 <small class="text-muted">
                                     {{ __('Created') }} {{ $item->created_at }} ·

@@ -10,3 +10,7 @@ if (! is_file($root . '/vendor/autoload.php')) {
 $loader = require $root . '/vendor/autoload.php';
 $loader->unregister();
 $loader->register(false); // Prefer the plugin under test over installed releases.
+
+if (! class_exists('Date')) {
+    class_alias(\Illuminate\Support\Facades\Date::class, 'Date');
+}

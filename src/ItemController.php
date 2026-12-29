@@ -48,6 +48,7 @@ final class ItemController
                 ->simplePaginate(25, ['*'], 'page', max(1, $request->integer('page', 1)));
             $data['history'] = $history;
             $data['devices'] = ItemDevices::visibleNames($history->getCollection());
+            NoticeSchedules::attach($history->getCollection()->where('kind', 'notice'), $data['devices']);
         }
 
         return view('maint::history', $data);
@@ -98,7 +99,7 @@ final class ItemController
             $query = $items->where('id', $id)->whereNull('completed_at');
             $item = (clone $query)->lockForUpdate()->first();
             abort_unless($item, 404);
-            $fields = $this->validatedFields($request, true);
+            $fields = $this->validatedFields($request, $item->kind);
             $query->update($fields + ['updated_at' => now()]);
 
             return $item->kind;
@@ -107,18 +108,27 @@ final class ItemController
         return redirect()->route('maint.items.' . $kind);
     }
 
-    private function validatedFields(Request $request, bool $editing = false): array
+    private function validatedFields(Request $request, ?string $kind = null): array
     {
         $rules = [
             'device_id' => 'nullable|integer|min:1|max:4294967295',
             'message' => 'required|string|max:4000',
         ];
-        if (! $editing) {
+        if ($kind === null) {
             $rules['kind'] = 'required|string|in:notice,todo';
         } elseif ($request->input('device_id') === 'keep') {
             unset($rules['device_id']);
         }
+        $notice = ($kind ?? $request->input('kind')) === 'notice';
+        if ($notice) {
+            $rules += ProgressController::WINDOW_RULES;
+        }
         $fields = $request->validate($rules);
+        if ($notice) {
+            foreach (array_keys(ProgressController::WINDOW_RULES) as $key) {
+                $fields[$key] = str_replace('T', ' ', $fields[$key]) . ':00';
+            }
+        }
         if (isset($fields['device_id'])) {
             $device = Device::find($fields['device_id']);
             if (! $device || Gate::denies('view', $device)) {
