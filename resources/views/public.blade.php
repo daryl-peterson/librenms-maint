@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="refresh" content="60">
+    @unless ($preview ?? false)<meta http-equiv="refresh" content="60">@endunless
     <title>{{ $companyName !== '' ? $companyName . ' · ' : '' }}Service maintenance</title>
     <style>
         *{box-sizing:border-box}
@@ -39,6 +39,7 @@
 </head>
 <body>
 <main>
+    @if ($preview ?? false)<p class="overdue">Private preview · This update has not been published.</p>@endif
     <header>
         @if ($companyLogo || $companyName !== '')
             <div class="brand">
@@ -51,7 +52,7 @@
             </div>
         @endif
         <h1>Service maintenance</h1>
-        <small>All times in {{ config('app.timezone') }} · Refreshes every minute</small>
+        <small>All times in {{ config('app.timezone') }} @unless ($preview ?? false)· Refreshes every minute @endunless</small>
     </header>
     @if (!$groups->has('In progress') && !$groups->has('Scheduled'))
         <article style="margin-top:24px">No active or upcoming maintenance has been posted.</article>

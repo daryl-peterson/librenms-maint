@@ -1,0 +1,111 @@
+<?php
+
+namespace DRP\Maint;
+
+use Illuminate\Http\{Request, RedirectResponse};
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
+
+final class WorkflowController
+{
+    public function __construct(private PluginManagerInterface $plugins)
+    {
+    }
+
+    public function checklist(Request $request, int $id): RedirectResponse
+    {
+        Workflow::authorize($this->plugins);
+        $data = $request->validate([
+            'operation' => 'required|in:add,attach,detach,finish,reopen',
+            'tasks' => 'required_if:operation,add|string|max:16000',
+            'task' => 'required_unless:operation,add|integer|min:1',
+        ]);
+        $db = DB::connection('maint');
+        $db->transaction(function () use ($db, $id, $data) {
+            $notice = $db->table('maint_items')->where('kind', 'notice')->whereNull('completed_at')->lockForUpdate()->find($id);
+            abort_unless($notice, 404);
+            $op = $data['operation'];
+            if ($op === 'add') {
+                Workflow::addTasks($id, Workflow::tasks($data['tasks']));
+
+                return;
+            }
+            $task = $db->table('maint_items')->where('kind', 'todo')->where('id', $data['task']);
+            if ($op === 'attach') {
+                $task->whereNull('parent_id')->whereNull('completed_at');
+            } else {
+                $task->where('parent_id', $id);
+            }
+            abort_unless((clone $task)->lockForUpdate()->first(), 404);
+            $fields = match ($op) {
+                'attach' => ['parent_id' => $id],
+                'detach' => ['parent_id' => null],
+                'finish' => ['completed_at' => now()],
+                'reopen' => ['completed_at' => null],
+            };
+            $task->update($fields + ['updated_at' => now()]);
+            Workflow::log($id, 'Checklist ' . $op, '#' . $data['task']);
+        });
+
+        return redirect()->route('maint.items.notice')->withFragment('notice-' . $id);
+    }
+
+    public function templates(Request $request): View|RedirectResponse
+    {
+        Workflow::authorize($this->plugins);
+        $db = DB::connection('maint');
+        $table = $db->table('maint_templates');
+        if ($request->isMethod('get')) {
+            $editing = $request->integer('edit') ? (clone $table)->find($request->integer('edit')) : null;
+
+            return view('maint::templates', ['templates' => $table->orderBy('name')->get(), 'editing' => $editing]);
+        }
+        $id = $request->integer('id');
+        $delete = $request->input('operation') === 'delete';
+        $data = $request->validate($delete ? ['id' => 'required|integer|min:1', 'confirm' => 'accepted|required'] : [
+            'name' => 'required|string|max:100|unique:maint.maint_templates,name,' . $id,
+            'message' => 'required|string|max:4000',
+            'minutes' => 'required|integer|min:1|max:525600',
+            'tasks' => 'nullable|string|max:16000',
+            'title' => 'nullable|string|max:160',
+            'body' => 'nullable|string|max:2000',
+            'impact' => 'nullable|in:' . implode(',', array_keys(ProgressController::IMPACTS)),
+        ]);
+        $db->transaction(function () use ($data, $table, $id, $delete) {
+            if ($id) {
+                $row = (clone $table)->where('id', $id)->lockForUpdate()->first();
+                abort_unless($row, 404);
+                $table->where('id', $id);
+            }
+            if ($delete) {
+                $table->delete();
+                Workflow::log(null, 'Deleted template', $row->name);
+
+                return;
+            }
+            Workflow::tasks($data['tasks'] ?? null);
+            $fields = array_intersect_key($data, array_flip(['name', 'message', 'minutes', 'tasks']));
+            $fields['draft'] = json_encode(array_intersect_key($data, array_flip(['title', 'body', 'impact'])), JSON_THROW_ON_ERROR);
+            if ($id) {
+                $table->update($fields);
+            } else {
+                $table->insert($fields);
+            }
+            Workflow::log(null, $id ? 'Edited template' : 'Created template', $data['name']);
+        });
+
+        return redirect()->route('maint.templates');
+    }
+
+    public function audit(Request $request): View
+    {
+        Workflow::authorize($this->plugins);
+        $id = $request->integer('item');
+        $events = DB::connection('maint')->table('maint_audit')
+            ->when($id, fn ($q) => $q->where('item_id', $id))
+            ->orderByDesc('id')->simplePaginate(50, ['*'], 'page', max(1, $request->integer('page')))->appends(['item' => $id]);
+
+        return view('maint::audit', compact('events', 'id'));
+    }
+}

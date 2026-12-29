@@ -52,10 +52,16 @@ final class ScheduleImportController
                 if ((clone $items)->where($key)->whereNull('completed_at')->exists()) {
                     throw ValidationException::withMessages(['schedule_id' => __('An open notice already exists for that device and window.')]);
                 }
-                $id = $items->insertGetId($key + [
-                    'message' => __('LibreNMS maintenance') . ' #' . $schedule->schedule_id . ' · ' . $schedule->title,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
+                $id = $items->getConnection()->transaction(function () use ($items, $key, $schedule) {
+                    $id = $items->insertGetId($key + [
+                        'schedule_id' => $schedule->schedule_id,
+                        'message' => __('LibreNMS maintenance') . ' #' . $schedule->schedule_id . ' · ' . $schedule->title,
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                    Workflow::log($id, 'Imported schedule', '#' . $schedule->schedule_id);
+
+                    return $id;
+                });
 
                 return redirect()->route('maint.items.notice')->withFragment('notice-' . $id);
             }

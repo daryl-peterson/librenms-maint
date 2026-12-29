@@ -29,6 +29,12 @@ final class ItemController
         $status = MaintenanceDatabase::status();
         $data = $status === MaintenanceDatabase::Ready ? ActiveItems::load($kind) : [];
 
+        if ($kind === 'notice' && $status === MaintenanceDatabase::Ready) {
+            $db = DB::connection('maint');
+            $data['templates'] = $db->table('maint_templates')->orderBy('name')->get();
+            $data['template'] = $data['templates']->firstWhere('id', request()->integer('template'));
+        }
+
         return view('maint::management', $data + [
             'databaseStatus' => $status,
             'kind' => $kind,
@@ -66,7 +72,24 @@ final class ItemController
     {
         $items = $this->items();
         $fields = $this->validatedFields($request);
-        $items->insert($fields + ['created_at' => now(), 'updated_at' => now()]);
+        $items->getConnection()->transaction(function () use ($items, $fields, $request) {
+            $tasks = [];
+            if ($fields['kind'] === 'notice') {
+                $data = $request->validate(['template_id' => 'nullable|integer|min:1', 'tasks' => 'nullable|string|max:16000']);
+                if (! empty($data['template_id'])) {
+                    $template = DB::connection('maint')->table('maint_templates')->find($data['template_id']);
+                    abort_unless($template, 404);
+                    $fields['draft'] = $template->draft;
+                    if (! $request->has('tasks')) {
+                        $data['tasks'] = $template->tasks;
+                    }
+                }
+                $tasks = Workflow::tasks($data['tasks'] ?? null);
+            }
+            $id = $items->insertGetId($fields + ['created_at' => now(), 'updated_at' => now()]);
+            Workflow::log($id, 'Created ' . $fields['kind'], $fields['starts_at'] ?? '');
+            Workflow::addTasks($id, $tasks);
+        });
 
         return redirect()->route('maint.items.' . $fields['kind']);
     }
@@ -84,6 +107,7 @@ final class ItemController
         return view('maint::management', [
             'databaseStatus' => MaintenanceDatabase::Ready,
             'editing' => $item,
+            'extras' => json_decode($item->targets ?? '[]', true),
             'kind' => $item->kind,
             'label' => $item->kind === 'notice' ? 'Edit maintenance notice' : 'Edit to-do',
             'selectedId' => $hostname ? $deviceId : null,
@@ -101,6 +125,13 @@ final class ItemController
             abort_unless($item, 404);
             $fields = $this->validatedFields($request, $item->kind);
             $query->update($fields + ['updated_at' => now()]);
+            $changes = [];
+            foreach ($fields as $key => $value) {
+                if ((string) $item->$key !== (string) $value) {
+                    $changes[] = $key === 'message' ? 'message' : "$key: {$item->$key} → $value";
+                }
+            }
+            Workflow::log($id, 'Edited ' . $item->kind, implode(', ', $changes));
 
             return $item->kind;
         });
@@ -120,11 +151,25 @@ final class ItemController
             unset($rules['device_id']);
         }
         $notice = ($kind ?? $request->input('kind')) === 'notice';
+        if ($notice && $kind === null && $request->filled('template_id') && ! $request->filled('ends_at')) {
+            $request->validate(['template_id' => 'integer|min:1', 'starts_at' => ProgressController::WINDOW_RULES['starts_at']]);
+            $minutes = DB::connection('maint')->table('maint_templates')->where('id', $request->integer('template_id'))->value('minutes');
+            if ($minutes) {
+                $request->merge(['ends_at' => \Carbon\CarbonImmutable::parse($request->input('starts_at'), 'UTC')
+                    ->addMinutes((int) $minutes)->format('Y-m-d\TH:i')]);
+            }
+        }
         if ($notice) {
-            $rules += ProgressController::WINDOW_RULES;
+            $rules += ProgressController::WINDOW_RULES + [
+                'targets' => 'array|max:100',
+                'targets.*' => ['string', 'distinct', 'regex:/^[gl]?[1-9][0-9]{0,9}$/'],
+            ];
         }
         $fields = $request->validate($rules);
         if ($notice) {
+            $keys = array_values(array_diff($fields['targets'] ?? [], [(string) ($fields['device_id'] ?? '')]));
+            Targets::resolve($keys);
+            $fields['targets'] = $keys ? json_encode($keys, JSON_THROW_ON_ERROR) : null;
             foreach (array_keys(ProgressController::WINDOW_RULES) as $key) {
                 $fields[$key] = str_replace('T', ' ', $fields[$key]) . ':00';
             }
@@ -167,6 +212,11 @@ final class ItemController
                     ->with('maint_changed', __('This item changed. Review it again before deleting.'));
             }
 
+            if ($item->parent_id) {
+                Workflow::log($item->parent_id, 'Deleted checklist task', '#' . $id);
+            }
+            $items->getConnection()->table('maint_items')->where('parent_id', $id)->update(['parent_id' => null]);
+            Workflow::log($id, 'Deleted ' . $item->kind, $item->schedule_id ? 'Native schedule retained #' . $item->schedule_id : '');
             $items->where('id', $id)->delete();
 
             return redirect()->route($this->listRoute($item));
@@ -205,7 +255,17 @@ final class ItemController
             $item = (clone $query)->lockForUpdate()->first();
             abort_unless($item, 404);
             if (($item->completed_at !== null) !== $completed) {
+                if ($completed && $item->kind === 'notice') {
+                    Workflow::checkClose($id, request());
+                }
+                Workflow::log($id, ($completed ? 'Completed ' : 'Reopened ') . $item->kind, $item->parent_id ? 'Checklist #' . $item->parent_id : '');
+                if ($item->parent_id) {
+                    Workflow::log($item->parent_id, $completed ? 'Completed task' : 'Reopened task', '#' . $id);
+                }
                 $query->update(['completed_at' => $completed ? now() : null, 'updated_at' => now()]);
+                if ($completed && $item->schedule_id) {
+                    return redirect()->route('maint.native', $id);
+                }
                 if (! $completed && $item->kind === 'notice') {
                     // Reopening internal work must not republish an old customer window.
                     $db->table('maint_updates')->where('item_id', $id)->update(['published' => false]);

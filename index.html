@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreNMS Maintenance v0.0.5 · Project guide</title>
+<title>LibreNMS Maintenance v0.0.6 · Project guide</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
@@ -38,9 +38,9 @@ li{margin-bottom:8px}
 <header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
 <main>
 <nav aria-label="Contents"><ul>
-<li><a href="#librenms-maintenance-v005" id="toc-librenms-maintenance-v005">LibreNMS Maintenance v0.0.5</a>
+<li><a href="#librenms-maintenance-v006" id="toc-librenms-maintenance-v006">LibreNMS Maintenance v0.0.6</a>
 <ul>
-<li><a href="#new-in-v005" id="toc-new-in-v005">New in v0.0.5</a></li>
+<li><a href="#new-in-v006" id="toc-new-in-v006">New in v0.0.6</a></li>
 <li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
 <li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
 <li><a href="#update-the-plugin" id="toc-update-the-plugin">Update the plugin</a></li>
@@ -51,14 +51,14 @@ li{margin-bottom:8px}
 <li><a href="#development" id="toc-development">Development</a></li>
 </ul></li>
 </ul></nav>
-<article><h1 id="librenms-maintenance-v005">LibreNMS Maintenance v0.0.5</h1>
+<article><h1 id="librenms-maintenance-v006">LibreNMS Maintenance v0.0.6</h1>
 <p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
 <p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
 <p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
 <p><a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
-<h2 id="new-in-v005">New in v0.0.5</h2>
-<p><a href="releases/v0.0.5.md">Release notes</a> · Import LibreNMS schedules, review alert coverage and publish quick updates with service impact, overdue warnings and a completion message.</p>
-<p><strong>Updating from v0.0.4 or earlier?</strong> Back up the plugin database, open <strong>Maintenance → Settings → Test Migrations</strong> and select <strong>Run Database Upgrade</strong>. Existing notices inherit the most recent recorded maintenance window. Edit notices without dates to set their window.</p>
+<h2 id="new-in-v006">New in v0.0.6</h2>
+<p><a href="releases/v0.0.6.md">Release notes</a> · Manage native schedules, multiple targets, checklists, reusable templates, audit history and branded customer previews.</p>
+<p><strong>Upgrading from v0.0.5 or earlier?</strong> Back up the plugin database. After updating, open <strong>Maintenance → Settings → Test Migrations</strong>, select <strong>Run Database Upgrade</strong> and check again. This adds notice fields, templates and an audit table. Existing data and native alert schedules are preserved.</p>
 <h2 id="install-from-packagist">Install from Packagist</h2>
 <p>Use <code>dev-main</code> to track the latest commit on the <code>main</code> branch indexed by <a href="https://packagist.org/packages/daryl-peterson/librenms-maint">Packagist</a>. This includes changes between tagged releases.</p>
 <p>Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.</p>
@@ -91,6 +91,21 @@ li{margin-bottom:8px}
 <h3 id="after-updating">After updating</h3>
 <p>Open <strong>Maintenance → Settings</strong> and select <strong>Test Migrations</strong>. If migrations are pending, back up the plugin database, select <strong>Run Database Upgrade</strong>, then test again. Open <strong>Maintenance Notices</strong> and <strong>To-Dos</strong> to verify that your items load.</p>
 <h2 id="manage-notices-and-to-dos">Manage notices and to-dos</h2>
+<h3 id="schedule-and-verify-maintenance">Schedule and verify maintenance</h3>
+<ol type="1">
+<li>On <strong>Maintenance Notices</strong>, choose a primary device or use <strong>Additional devices, groups and locations</strong> to select multiple targets. Set the window and save. The notice and widget check coverage for the current members of each assignment.</li>
+<li>Select <strong>Schedule</strong>. Review any existing or partially overlapping schedules. Choose a title and <strong>Skip Alerts</strong>, <strong>Mute Alerts</strong> or <strong>Run Alerts</strong>. Confirm the change to create a native one-time schedule. Review and acknowledge any conflicts before proceeding.</li>
+<li>Before the window expires, open <strong>Schedule</strong> again to extend the notice and native stop time together by 15, 30 or 60 minutes. An expiring suppression warning appears within 15 minutes on refresh. Use <strong>Progress</strong> to publish a revised customer finish time.</li>
+<li>Close the notice when the work is done. Review the linked schedule and confirm <strong>End native maintenance now</strong> if suppression should stop early. You can return from <strong>History</strong>. Closing or deleting a notice on its own leaves the schedule in place.</li>
+</ol>
+<p>Native changes require the corresponding LibreNMS permissions and visible targets. Automatic matches are informational. Only schedules created or imported with this version and linked to the notice can be changed here. The dates and all targets must still match. Review recurring series, broader assignments and mismatches in LibreNMS. Editing the notice or publishing a customer update does not silently change a native schedule.</p>
+<h3 id="checklists">Checklists</h3>
+<p>Enter one task per line when posting a notice or expand <strong>Manage checklist</strong> to add tasks later. In <strong>Progress → Manage checklist</strong>, attach an existing open to-do. Both views share the same task records. Completing or reopening a to-do updates progress on the notice and dashboard. Detach a task to keep it as an independent to-do. Acknowledge outstanding work before closing. Unfinished tasks remain open. Deleting a notice detaches its tasks.</p>
+<h3 id="templates-preview-and-audit">Templates, preview and audit</h3>
+<p>In <strong>Templates</strong>, save a name, duration in minutes, internal description, checklist and optional customer draft with service impact. Choose <strong>Use template</strong> and enter the start time to calculate the stop. Review the fields before saving. Each notice retains its own copy. Templates never publish automatically.</p>
+<p>Select <strong>Preview update</strong> or <strong>Preview completion</strong> in Quick update or Progress. The private preview opens in another tab with the current branding and earlier public updates. It does not save the draft, change status or update the public feed. Return to the form to publish.</p>
+<p><strong>Audit</strong> lists the operator, time, item ID, action and details for changes made after the upgrade. Filter by item ID. Deleting an item preserves its audit entries. The audit log, targets, templates and checklists are private.</p>
+<h3 id="import-existing-work">Import existing work</h3>
 <p>To reuse a native maintenance window, choose <strong>Maintenance Notices → Import LibreNMS schedule → Review schedule</strong>. Select one assigned device and review the proposed window, then select <strong>Import private notice</strong>. You need permission to view the schedule and device. A recurring schedule suggests the current or next occurrence. You can choose another covered window. Import copies the schedule ID and title into the internal message. Later changes to the schedule affect coverage checks but do not rewrite the notice.</p>
 <p>Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. <strong>Progress</strong> starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.</p>
 <p>Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.</p>

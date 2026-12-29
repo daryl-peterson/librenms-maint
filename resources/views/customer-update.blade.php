@@ -1,4 +1,5 @@
 @php
+    $draft = ! $latest && $item->draft ? json_decode($item->draft, true) : [];
     $restore = (string) old('notice_id') === (string) $item->id;
     $value = fn ($key, $default) => $restore ? old($key, $default) : $default;
 @endphp
@@ -9,7 +10,7 @@
     <p class="help-block">{{ __('These fields are public. Publishing does not change LibreNMS alert schedules.') }}</p>
     <div class="form-group">
         <label for="service-{{ $item->id }}">{{ __('Affected service or area') }}</label>
-        <input id="service-{{ $item->id }}" name="title" class="form-control" required maxlength="160" value="{{ $value('title', $latest->title ?? '') }}">
+        <input id="service-{{ $item->id }}" name="title" class="form-control" required maxlength="160" value="{{ $value('title', $latest->title ?? $draft['title'] ?? '') }}">
     </div>
     <div class="row">
         @foreach (['starts_at' => 'Start', 'ends_at' => 'Expected finish'] as $key => $caption)
@@ -32,16 +33,19 @@
             <select class="form-control" name="impact" id="impact-{{ $item->id }}">
                 <option value="">{{ __('Not specified') }}</option>
                 @foreach (\DRP\Maint\ProgressController::IMPACTS as $key => $label)
-                    <option value="{{ $key }}" @selected($value('impact', $latest->impact ?? '') === $key)>{{ __($label) }}</option>
+                    <option value="{{ $key }}" @selected($value('impact', $latest->impact ?? $draft['impact'] ?? '') === $key)>{{ __($label) }}</option>
                 @endforeach
             </select>
         </div>
     </div>
     <div class="form-group">
         <label for="body-{{ $item->id }}">{{ __('Public update or completion message') }}</label>
-        <textarea id="body-{{ $item->id }}" class="form-control" name="body" rows="3" maxlength="2000" required>{{ $value('body', '') }}</textarea>
+        <textarea id="body-{{ $item->id }}" class="form-control" name="body" rows="3" maxlength="2000" required>{{ $value('body', $draft['body'] ?? '') }}</textarea>
     </div>
+    <button class="btn btn-default" name="audience" value="preview" formtarget="_blank">{{ __('Preview update') }}</button>
+    <button class="btn btn-default" name="audience" value="preview-complete" formtarget="_blank">{{ __('Preview completion') }}</button>
     <button class="btn btn-primary" name="audience" value="public">{{ __('Publish customer update') }}</button>
+    @include('maint::close-warning')
     <button class="btn btn-success" name="audience" value="complete">{{ __('Publish and close') }}</button>
     <p class="help-block">{{ __('Publish and close marks the work Completed. Review the final service impact before publishing.') }}</p>
 </form>

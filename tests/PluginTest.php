@@ -60,6 +60,7 @@ final class PluginTest extends TestCase
         $app->boot();
         $app['router']->get('plugin/{plugin}', fn () => 'Plugin')->name('plugin.page');
         $app['router']->get('plugin/settings/{plugin}', fn () => 'Settings')->name('plugin.settings');
+        $app['router']->get('select/targets', fn () => 'Targets')->name('ajax.select.devices-groups-locations');
         $app["router"]->get("device/{device}", fn () => "Device")->name("device.overview");
         $app["router"]->get("alert-schedule", fn () => "Schedules")->name("alert-schedule.index");
         $app['router']->getRoutes()->refreshNameLookups();
@@ -833,6 +834,190 @@ final class PluginTest extends TestCase
         self::assertSame(['none', 'outage'], array_column($notice['updates'], 'impact'));
         self::assertStringNotContainsString('Private device', $response->getContent());
         self::assertStringContainsString('Service restored', $progress->show(1)->render());
+    }
+
+    private function workflowRequest(string $route, string $method = 'GET', array $data = [], ?int $id = null)
+    {
+        if ($route === 'native' && $method === 'POST' && ! isset($data['revision'])) {
+            $data['revision'] = $this->workflowRequest('native', 'GET', [], $id)->getData()['revision'];
+        }
+        $request = Request::create(route('maint.' . $route, $id ? [$id] : []), $method, $data);
+        $request->setUserResolver(fn () => $this->user);
+        $this->app->instance('request', $request);
+
+        return $this->app['router']->getRoutes()->match($request)->run();
+    }
+
+    private function nativeFixture(): array
+    {
+        MaintenanceDatabase::upgrade();
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT, location_id INTEGER)');
+        DB::statement('CREATE TABLE alert_schedule (schedule_id INTEGER PRIMARY KEY, title TEXT, notes TEXT, start TEXT, end TEXT, behavior INTEGER, recurring INTEGER, recurring_day TEXT)');
+        DB::statement('CREATE TABLE alert_schedulables (schedule_id INTEGER, alert_schedulable_type TEXT, alert_schedulable_id INTEGER)');
+        DB::statement('CREATE TABLE locations (id INTEGER PRIMARY KEY, location TEXT)');
+        DB::statement('CREATE TABLE device_groups (id INTEGER PRIMARY KEY, name TEXT)');
+        DB::statement('CREATE TABLE device_group_device (device_group_id INTEGER, device_id INTEGER)');
+        DB::table('devices')->insert([
+            ['device_id' => 17, 'hostname' => 'edge', 'location_id' => null],
+            ['device_id' => 18, 'hostname' => 'core', 'location_id' => 3],
+            ['device_id' => 19, 'hostname' => 'gateway', 'location_id' => null],
+        ]);
+        DB::table('locations')->insert(['id' => 3, 'location' => 'Main office']);
+        DB::table('device_groups')->insert(['id' => 4, 'name' => 'Routers']);
+        DB::table('device_group_device')->insert(['device_group_id' => 4, 'device_id' => 19]);
+        $fields = ['kind' => 'notice', 'message' => 'Private repair', 'device_id' => 17,
+            'targets' => ['18', 'g4', 'l3'], 'starts_at' => now('UTC')->subHour()->format('Y-m-d\TH:i'),
+            'ends_at' => now('UTC')->addMinutes(12)->format('Y-m-d\TH:i')];
+        $this->workflowRequest('items.store', 'POST', $fields);
+
+        return ['operation' => 'create', 'confirm' => 1, 'behavior' => '2', 'title' => 'Maintenance'];
+    }
+
+    public function testCreateExtendAndEndNativeSchedule(): void
+    {
+        $create = $this->nativeFixture();
+        $page = $this->workflowRequest('native', 'GET', [], 1)->render();
+        self::assertStringContainsString('Main office', $page);
+        self::assertStringContainsString('Routers', $page);
+        $this->workflowRequest('native', 'POST', $create, 1);
+        self::assertSame(4, DB::table('alert_schedulables')->count());
+        self::assertSame(2, DB::table('alert_schedule')->value('behavior'));
+        $html = $this->renderItems('notice');
+        self::assertStringContainsString('expires within 15 minutes', $html);
+        self::assertStringNotContainsString('Reminder', $html);
+        $this->workflowRequest('native', 'POST', ['operation' => 'extend', 'confirm' => 1, 'minutes' => 30], 1);
+        $end = DB::table('alert_schedule')->value('end');
+        self::assertSame(DB::connection('maint')->table('maint_items')->value('ends_at'), $end);
+        self::assertStringNotContainsString('expires within 15 minutes', $this->renderItems('notice'));
+        $this->workflowRequest('items.complete', 'POST', [], 1);
+        self::assertSame($end, DB::table('alert_schedule')->value('end'));
+        $this->workflowRequest('native', 'POST', ['operation' => 'end', 'confirm' => 1], 1);
+        self::assertLessThan($end, DB::table('alert_schedule')->value('end'));
+        self::assertStringContainsString('Schedule extend', $this->workflowRequest('audit')->render());
+        self::assertStringNotContainsString('Private repair', $this->customerPage()->getContent());
+    }
+
+    public function testStaleAndMismatchedSchedulesAreNotChanged(): void
+    {
+        $create = $this->nativeFixture();
+        $this->workflowRequest('native', 'POST', $create, 1);
+        $revision = $this->workflowRequest('native', 'GET', [], 1)->getData()['revision'];
+        $params = ['operation' => 'extend', 'minutes' => 15, 'confirm' => 1, 'revision' => $revision];
+        $this->workflowRequest('native', 'POST', $params, 1);
+        $stop = DB::table('alert_schedule')->value('end');
+        try {
+            $this->workflowRequest('native', 'POST', $params, 1);
+            self::fail('Extended twice');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertSame($stop, DB::table('alert_schedule')->value('end'));
+        }
+        DB::table('alert_schedulables')->where('alert_schedulable_id', 17)->delete();
+        unset($params['revision']);
+        try {
+            $this->workflowRequest('native', 'POST', $params, 1);
+            self::fail('Changed schedule with mismatched assignments');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertSame($stop, DB::table('alert_schedule')->value('end'));
+        }
+    }
+
+    public function testNativePermissionCheckedSeparatelyFromPluginAdmin(): void
+    {
+        $create = $this->nativeFixture();
+        $gate = new \Illuminate\Auth\Access\Gate($this->app, fn () => $this->user);
+        $gate->before(fn ($user, $ability) => $ability !== 'create');
+        Gate::swap($gate);
+        try {
+            $this->workflowRequest('native', 'POST', $create, 1);
+            self::fail('Created schedule without native permission');
+        } catch (\Illuminate\Auth\Access\AuthorizationException $error) {
+            self::assertSame(0, DB::table('alert_schedule')->count());
+        }
+    }
+
+    public function testNativeChangesRequirePermissionAndConfirmation(): void
+    {
+        $create = $this->nativeFixture();
+        foreach ([['confirm' => 0], ['behavior' => 99], ['operation' => 'extend', 'minutes' => 999]] as $bad) {
+            try {
+                $this->workflowRequest('native', 'POST', $bad + $create, 1);
+                self::fail('Invalid change accepted');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertNotEmpty($error->errors());
+            }
+        }
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $this->workflowRequest('native', 'POST', $create, 1);
+    }
+
+    public function testOverlappingNativeScheduleNeedsAcknowledgement(): void
+    {
+        $create = $this->nativeFixture();
+        DB::table('alert_schedule')->insert(['schedule_id' => 9, 'start' => now('UTC')->subMinutes(10),
+            'end' => now('UTC')->addMinutes(5), 'recurring' => 0, 'behavior' => 3, 'title' => 'Existing']);
+        DB::table('alert_schedulables')->insert(['schedule_id' => 9, 'alert_schedulable_type' => (new \App\Models\Device)->getMorphClass(), 'alert_schedulable_id' => 17]);
+        self::assertStringContainsString('Partial overlap', $this->renderItems('notice'));
+        try {
+            $this->workflowRequest('native', 'POST', $create, 1);
+            self::fail('Conflict ignored');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            self::assertSame(1, DB::table('alert_schedule')->count());
+        }
+        $this->workflowRequest('native', 'POST', ['overlap' => 1] + $create, 1);
+        self::assertSame(2, DB::table('alert_schedule')->count());
+    }
+
+    public function testChecklistAndClosureGuard(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'Maintenance', 'tasks' => "Back up\nReboot"]);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Verify']);
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'attach', 'task' => 4], 1);
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'finish', 'task' => 2], 1);
+        self::assertStringContainsString('1/3 (33%)', $this->renderItems('notice'));
+        self::assertStringNotContainsString('Back up', $this->renderItems('todo'));
+        $this->workflowRequest('items.complete', 'POST', [], 3);
+        self::assertStringContainsString('2/3 (67%)', $this->renderItems('notice'));
+        foreach (['items.complete', 'progress.store'] as $action) {
+            try {
+                $this->workflowRequest($action, 'POST', self::WINDOW + ['audience' => 'complete', 'title' => 'Fiber', 'status' => 'working', 'body' => 'Done'], 1);
+                self::fail('Closed without confirmation');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey('close_unfinished', $error->errors());
+            }
+        }
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'reopen', 'task' => 2], 1);
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'detach', 'task' => 2], 1);
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'add', 'tasks' => 'Verify link'], 1);
+        $this->workflowRequest('items.complete', 'POST', ['close_unfinished' => 1], 1);
+        self::assertStringContainsString('Verify link', $this->renderItems('todo'));
+        self::assertSame(0, DB::connection('maint')->table('maint_updates')->count());
+    }
+
+    public function testTemplatePreviewAndAuditArePrivate(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $plan = ['name' => 'Fiber work', 'minutes' => 90, 'message' => 'Private splice', 'tasks' => 'Verify',
+            'title' => 'Fiber', 'body' => 'Short interruption', 'impact' => 'degraded'];
+        $this->workflowRequest('templates', 'POST', $plan);
+        self::assertStringContainsString('Fiber work', $this->workflowRequest('templates')->render());
+        self::assertStringContainsString('Private splice', $this->workflowRequest('items.notice', 'GET', ['template' => 1])->render());
+        $this->workflowRequest('items.store', 'POST', ['starts_at' => '2098-01-01T23:30', 'kind' => 'notice', 'message' => 'Private splice', 'template_id' => 1, 'tasks' => 'Verify']);
+        self::assertSame('2098-01-02 01:00:00', DB::connection('maint')->table('maint_items')->find(1)->ends_at);
+        self::assertStringContainsString('Short interruption', $this->renderItems('notice'));
+        foreach (['preview', 'preview-complete'] as $mode) {
+            $page = $this->workflowRequest('progress.store', 'POST', self::WINDOW + $plan + ['audience' => $mode, 'status' => 'working'], 1);
+            self::assertStringContainsString('Short interruption', $page->getContent());
+            self::assertStringNotContainsString('Private splice', $page->getContent());
+            self::assertStringNotContainsString('http-equiv="refresh"', $page->getContent());
+            self::assertStringNotContainsString('Short interruption', $this->customerPage()->getContent());
+        }
+        self::assertNull(DB::connection('maint')->table('maint_items')->find(1)->completed_at);
+        $this->workflowRequest('templates', 'POST', ['id' => 1, 'minutes' => 30] + $plan);
+        $this->workflowRequest('templates', 'POST', ['operation' => 'delete', 'id' => 1, 'confirm' => 1]);
+        self::assertStringContainsString('Operator', $this->workflowRequest('audit')->render());
+        self::assertStringContainsString('Short interruption', $this->renderItems('notice'));
     }
 
     private function finishCommand(string $command = 'package:discover', int $code = 0): string

@@ -4,6 +4,13 @@ use DRP\Maint\DatabaseUpgradeController;
 use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
+Route::middleware(['web', 'auth', 'can:plugin.admin'])->prefix('maint')->name('maint.')->group(function (): void {
+    Route::match(['get', 'post'], 'items/{id}/schedule', \DRP\Maint\NativeController::class)->whereNumber('id')->name('native');
+    Route::post('items/{id}/checklist', [\DRP\Maint\WorkflowController::class, 'checklist'])->whereNumber('id')->name('checklist');
+    Route::match(['get', 'post'], 'templates', [\DRP\Maint\WorkflowController::class, 'templates'])->name('templates');
+    Route::get('audit', [\DRP\Maint\WorkflowController::class, 'audit'])->name('audit');
+});
+
 Route::get('maint/branding', [SettingsController::class, 'appearance'])
     ->middleware(['web', 'auth', 'can:plugin.admin'])->name('maint.appearance');
 

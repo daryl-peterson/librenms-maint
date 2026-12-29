@@ -26,6 +26,18 @@
                             <div class="alert alert-danger">{{ $errors->first() }}</div>
                         @endif
                     </div>
+                    @if ($kind === 'notice' && ! isset($editing) && $templates->isNotEmpty())
+                        <form method="get" class="panel-body form-inline" action="{{ route('maint.items.notice') }}">
+                            <label for="template">{{ __('Start from a template') }}</label>
+                            <select name="template" id="template" class="form-control">
+                                <option value="">{{ __('Blank notice') }}</option>
+                                @foreach ($templates as $choice)
+                                    <option value="{{ $choice->id }}" @selected($choice->id === ($template->id ?? null))>{{ $choice->name }}</option>
+                                @endforeach
+                            </select>
+                            <button class="btn btn-default">{{ __('Load') }}</button>
+                        </form>
+                    @endif
                     <form class="panel-body" method="post" action="{{ isset($editing) ? route('maint.items.update', $editing->id) : route('maint.items.store') }}">
                         @csrf
                         @isset($editing)
@@ -48,6 +60,19 @@
                             </select>
                         </div>
                         @if ($kind === 'notice')
+                            <div class="form-group">
+                                <label for="maint-targets">{{ __('Additional devices, groups and locations') }}</label>
+                                <select id="maint-targets" multiple name="targets[]" class="form-control">
+                                    @php($savedTargets = \DRP\Maint\Targets::resolve(array_filter((array) old('targets', $extras ?? []), fn ($key) => is_string($key) && preg_match('/^[gl]?[1-9][0-9]{0,9}$/', $key)), false))
+                                    @foreach ($savedTargets['names'] as $key => $name)
+                                        <option value="{{ $key }}" selected>{{ $name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @isset($template)
+                                <input type="hidden" name="template_id" value="{{ $template->id }}">
+                                <p>{{ __('Default duration') }} · {{ $template->minutes }} {{ __('minutes') }}</p>
+                            @endisset
                             <div class="row">
                                 @foreach (['starts_at' => 'Start date and time', 'ends_at' => 'Stop date and time'] as $key => $caption)
                                     <div class="form-group col-sm-6">
@@ -57,10 +82,17 @@
                                     </div>
                                 @endforeach
                             </div>
+                            @if (isset($editing) && $editing->schedule_id)
+                                <p class="alert alert-warning">{{ __('Editing this notice does not change the linked schedule. Use Schedule to extend both windows together.') }}</p>
+                            @endif
                             <p class="help-block">{{ __('Matching LibreNMS schedules appear after saving. Publish changes to customer times through Progress.') }}</p>
                         @endif
                         <label class="sr-only" for="maint-{{ $kind }}">{{ __($label) }}</label>
-                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('message', $editing->message ?? '') }}</textarea>
+                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('message', $editing->message ?? $template->message ?? '') }}</textarea>
+                        @if ($kind === 'notice' && ! isset($editing))
+                            <label for="new-tasks">{{ __('Checklist, one task per line (optional)') }}</label>
+                            <textarea class="form-control" name="tasks" id="new-tasks" maxlength="16000">{{ old('tasks', $template->tasks ?? '') }}</textarea>
+                        @endif
                         <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : ($kind === 'notice' ? __('Post notice') : __('Add to-do')) }}</button>
                         @isset($editing)
                             <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}">{{ __('Cancel') }}</a>
@@ -72,6 +104,20 @@
                     @push('scripts')
                         <script>
                             $(function () {
+                                @if ($kind === 'notice')
+                                    $('#maint-targets').select2({
+                                        width: '100%', ajax: {url: @js(route('ajax.select.devices-groups-locations')), delay: 150}
+                                    });
+                                    @isset($template)
+                                        $('#starts_at').on('change', function () {
+                                            if (this.value) {
+                                                const stop = new Date(this.value + 'Z');
+                                                stop.setUTCMinutes(stop.getUTCMinutes() + {{ (int) $template->minutes }});
+                                                $('#ends_at').val(stop.toISOString().slice(0, 16));
+                                            }
+                                        });
+                                    @endisset
+                                @endif
                                 init_select2('#maint-{{ $kind }}-device', 'device', {}, null, @js(__('Search devices')), {width: '100%'});
                             });
                         </script>

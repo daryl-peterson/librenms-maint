@@ -48,20 +48,23 @@ final class ProgressController
     {
         $item = $this->notice($id)->first();
         abort_unless($item, 404);
+        Workflow::attach(collect([$item]));
         $updates = DB::connection('maint')->table('maint_updates')->where('item_id', $id)->latest('id')->get();
 
         return view('maint::progress', [
             'item' => $item, 'updates' => $updates, 'latest' => $updates->firstWhere('published', true),
+            'availableTasks' => DB::connection('maint')->table('maint_items')->where('kind', 'todo')->whereNull('completed_at')->whereNull('parent_id')->get(),
             'states' => self::LABELS,
         ]);
     }
 
-    public function store(Request $request, int $id): RedirectResponse
+    public function store(Request $request, int $id): RedirectResponse|\Illuminate\Http\Response
     {
         $notice = $this->notice($id);
-        $complete = $request->input('audience') === 'complete';
-        $public = $complete || $request->input('audience') === 'public';
-        $rules = ['audience' => 'required|in:public,internal,complete', 'body' => 'required|string|max:2000'];
+        $complete = $request->input('audience') === 'complete' || $request->input('audience') === 'preview-complete';
+        $preview = in_array($request->input('audience'), ['preview', 'preview-complete'], true);
+        $public = $preview || $complete || $request->input('audience') === 'public';
+        $rules = ['audience' => 'required|in:public,internal,complete,preview,preview-complete', 'body' => 'required|string|max:2000'];
         if ($public) {
             $rules += self::WINDOW_RULES + [
                 'title' => 'required|string|max:160',
@@ -79,21 +82,44 @@ final class ProgressController
                 $fields[$date] = str_replace('T', ' ', $fields[$date]) . ':00';
             }
         }
+        if ($preview) {
+            abort_unless($notice->whereNull('completed_at')->exists(), 404);
+            $events = DB::connection('maint')->table('maint_updates')->where('item_id', $id)
+                ->where('published', true)->latest('id')->get();
+            $events->prepend((object) ($fields + ['impact' => null, 'created_at' => now()->toDateTimeString(),
+                'completed_at' => $complete ? now()->toDateTimeString() : null]));
+            $section = $complete ? 'Completed' : ($fields['status'] === 'scheduled' ? 'Scheduled' : 'In progress');
+            $branding = Branding::display($this->plugins->getSettings(PluginProvider::NAME));
+            $html = view('maint::public', $branding + [
+                'preview' => true, 'groups' => collect([$section => collect([$events])]), 'states' => self::LABELS,
+            ])->render();
+
+            return new \Illuminate\Http\Response($html, 200, ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex']);
+        }
         $db = $notice->getConnection();
-        $db->transaction(function () use ($db, $notice, $id, $fields, $public) {
+        $db->transaction(function () use ($db, $notice, $id, $fields, $public, $request, $complete) {
             abort_unless($notice->whereNull('completed_at')->lockForUpdate()->first(), 404);
+            if ($complete) {
+                Workflow::checkClose($id, $request);
+            }
             if ($public) {
                 $notice->update([
                     'starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now(),
                     'completed_at' => $fields['status'] === 'completed' ? now() : null,
                 ]);
             }
+            Workflow::log($id, $public ? ($complete ? 'Published and closed' : 'Published update') : 'Added internal note',
+                $public ? $fields['status'] . ' · ' . ($fields['impact'] ?? '') . ' · ' . $fields['ends_at'] : '');
             $db->table('maint_updates')->insert($fields + [
                 'item_id' => $id, 'published' => $public, 'status' => 'internal', 'created_at' => now(),
             ]);
         });
 
         if ($complete) {
+            if ($db->table('maint_items')->where('id', $id)->value('schedule_id')) {
+                return redirect()->route('maint.native', $id);
+            }
+
             return redirect()->route('maint.items.history');
         }
         if ($request->boolean('quick')) {
@@ -109,6 +135,7 @@ final class ProgressController
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id) {
             abort_unless($notice->lockForUpdate()->first(), 404);
+            Workflow::log($id, 'Withdrew public updates');
             $db->table('maint_updates')->where('item_id', $id)->update(['published' => false]);
         });
 

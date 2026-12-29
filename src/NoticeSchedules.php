@@ -13,9 +13,55 @@ final class NoticeSchedules
     // Resolve links on read so later assignments, changes and deletions are reflected.
     public static function attach(Collection $notices, Collection $devices): void
     {
+        $expanded = collect();
+        $devices = clone $devices;
+        foreach ($notices as $notice) {
+            $notice->targetsList = [];
+            if (empty($notice->targets)) {
+                $expanded->push($notice);
+                continue;
+            }
+            $resolved = Targets::resolve(Targets::keys($notice), false);
+            $notice->targetsList = $resolved['names'];
+            unset($notice->targetsList[$notice->device_id]);
+            $notice->incomplete = ! $resolved['complete'];
+            $notice->parts = [];
+            foreach ($resolved['devices'] as $id => $host) {
+                $devices->put($id, $host);
+                $part = (object) ['device_id' => $id, 'starts_at' => $notice->starts_at, 'ends_at' => $notice->ends_at];
+                $notice->parts[] = $part;
+                $expanded->push($part);
+            }
+        }
+        self::matchDevices($expanded, $devices);
+        foreach ($notices as $notice) {
+            if (! isset($notice->parts)) {
+                continue;
+            }
+            $notice->schedules = $notice->conflicts = [];
+            $notice->expiring = false;
+            $notice->verificationFailed = false;
+            $notice->reminder = $notice->incomplete ? __('Some targets are unavailable or have no visible devices.') : null;
+            foreach ($notice->parts as $part) {
+                $notice->verificationFailed = $notice->verificationFailed || $part->verificationFailed;
+                $notice->schedules += $part->schedules;
+                $notice->conflicts += $part->conflicts;
+                $notice->expiring = $notice->expiring || $part->expiring;
+                if ($part->reminder) {
+                    $notice->reminder ??= $devices[$part->device_id] . ' · ' . $part->reminder;
+                }
+            }
+            unset($notice->parts);
+        }
+    }
+
+    private static function matchDevices(Collection $notices, Collection $devices): void
+    {
         $windows = [];
         foreach ($notices as $notice) {
-            $notice->schedules = [];
+            $notice->schedules = $notice->conflicts = [];
+            $notice->expiring = false;
+            $notice->verificationFailed = false;
             if (! $devices->has($notice->device_id)) {
                 $notice->reminder = __('No device could be verified. Check that all affected devices are assigned to a maintenance window.');
             } elseif (! $notice->starts_at || ! $notice->ends_at) {
@@ -33,8 +79,8 @@ final class NoticeSchedules
             $targets = fn ($query) => $query->select('devices.device_id', 'devices.location_id')
                 ->whereIn('devices.device_id', $devices->keys());
             $schedules = AlertSchedule::query()
-                ->where('start', '<=', max(array_column($windows, 1)))
-                ->where('end', '>=', min(array_column($windows, 2)))
+                ->where('start', '<=', max(array_column($windows, 2)))
+                ->where('end', '>=', min(array_column($windows, 1)))
                 ->with(['devices' => $targets, 'locations.devices' => $targets, 'deviceGroups.devices' => $targets])
                 ->get();
             $byDevice = [];
@@ -53,10 +99,31 @@ final class NoticeSchedules
             foreach ($windows as [$notice, $start, $stop]) {
                 $notice->reminder = __('No maintenance window covers the entire notice. Schedule maintenance with Skip Alerts or Mute Alerts before work starts.');
                 foreach ($byDevice[$notice->device_id] ?? [] as $schedule) {
-                    if (! self::covers($schedule, $start, $stop)) {
+                    $from = CarbonImmutable::parse($schedule->getRawOriginal('start'), 'UTC');
+                    $to = CarbonImmutable::parse($schedule->getRawOriginal('end'), 'UTC');
+                    if ($from >= $stop || $to <= $start) {
                         continue;
                     }
-                    $notice->schedules[] = $schedule;
+                    $now = CarbonImmutable::now('UTC');
+                    if ($schedule->behavior !== MaintenanceBehavior::RunAlerts && $now >= $from && $now < $to) {
+                        $expiry = $to;
+                        if ($schedule->recurring) {
+                            $expiry = $now->setTimeFrom($to);
+                            if ($expiry <= $now) {
+                                $expiry = $expiry->addDay();
+                            }
+                        }
+                        if ($expiry <= $now->addMinutes(15) && self::covers($schedule, $now, $expiry)) {
+                            $notice->expiring = true;
+                        }
+                    }
+                    if (! self::covers($schedule, $start, $stop)) {
+                        if (! $schedule->recurring || self::overlaps($schedule, max($from, $start), min($to, $stop))) {
+                            $notice->conflicts[$schedule->schedule_id] = $schedule;
+                        }
+                        continue;
+                    }
+                    $notice->schedules[$schedule->schedule_id] = $schedule;
                     if ($schedule->behavior === MaintenanceBehavior::RunAlerts) {
                         $notice->reminder = __('This maintenance window still runs alerts. Check alert suppression.');
                     } elseif (count($notice->schedules) === 1) {
@@ -66,9 +133,28 @@ final class NoticeSchedules
             }
         } catch (\Throwable) {
             foreach ($windows as [$notice]) {
+                $notice->verificationFailed = true;
                 $notice->reminder = __('Unable to verify maintenance. Check alert suppression before starting work.');
             }
         }
+    }
+
+    private static function overlaps(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool
+    {
+        $from = CarbonImmutable::parse($schedule->getRawOriginal('start'), 'UTC');
+        $until = CarbonImmutable::parse($schedule->getRawOriginal('end'), 'UTC');
+        for ($day = $start->subDay(); $day < $stop->addDay() && $day <= $start->addDays(8); $day = $day->addDay()) {
+            $open = $day->setTimeFrom($from);
+            $close = $day->setTimeFrom($until);
+            if ($close < $open) {
+                $close = $close->addDay();
+            }
+            if (self::covers($schedule, max($start, $open), min($stop, $close))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function utc(string $date): CarbonImmutable

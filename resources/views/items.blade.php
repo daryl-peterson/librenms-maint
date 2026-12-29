@@ -2,9 +2,13 @@
     @forelse ($items->get($kind, []) as $item)
         <li class="list-group-item" id="{{ $kind }}-{{ $item->id }}">
             @include('maint::device')
+            @if ($item->parent_id)
+                <a href="{{ route('maint.progress.show', $item->parent_id) }}">{{ __('Checklist for notice') }} #{{ $item->parent_id }}</a>
+            @endif
             <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
             @if ($kind === 'notice')
                 @include('maint::window')
+                @include('maint::checklist')
                 @if (\DRP\Maint\ProgressController::overdue($item))
                     <p class="text-danger"><strong>{{ __('Overdue') }}</strong> · {{ __('The planned finish has passed. Check alert coverage and update customers.') }}</p>
                 @endif
@@ -17,12 +21,15 @@
             @if ($manage)
                 <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
                     @csrf
+                    <a class="btn btn-link btn-xs" href="{{ route('maint.audit', ['item' => $item->id]) }}">{{ __('Audit') }}</a>
                     <small class="text-muted">{{ $item->created_at }}</small>
                     @if ($kind === 'notice')
+                        <a class="btn btn-default btn-xs" href="{{ route('maint.native', $item->id) }}">{{ __('Schedule') }}</a>
                         <span class="label {{ $item->published ? 'label-success' : 'label-default' }}">{{ $item->published ? __('Public') : __('Internal') }}</span>
                         <a class="btn btn-primary btn-xs" href="{{ route('maint.progress.show', $item->id) }}">{{ __('Progress') }}</a>
                     @endif
                     <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}">{{ __('Edit') }}</a>
+                    @include('maint::close-warning')
                     <button class="btn btn-default btn-xs" type="submit">{{ $kind === 'notice' ? __('Close without message') : __('Mark complete') }}</button>
                     <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}">{{ __('Delete') }}</a>
                 </form>

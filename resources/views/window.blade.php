@@ -12,3 +12,9 @@
         </p>
     </details>
 @endforeach
+@if ($item->expiring ?? false)
+    <p class="text-danger">{{ __('Alert suppression expires within 15 minutes. Verify coverage before continuing work.') }}</p>
+@endif
+@foreach ($item->conflicts ?? [] as $other)
+    <p class="text-warning">{{ __('Partial overlap') }} #{{ $other->schedule_id }} · {{ $other->title }} · {{ $other->start }} – {{ $other->end }}</p>
+@endforeach

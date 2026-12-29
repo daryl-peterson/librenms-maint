@@ -11,6 +11,17 @@
             @if (\DRP\Maint\ProgressController::overdue($item))
                 <div class="alert alert-warning">{{ __('Overdue · Check alert coverage and update the expected finish or publish a completion message.') }}</div>
             @endif
+            @if ($item->completed_at && $item->tasks->isNotEmpty())
+                <ul>
+                    @foreach ($item->tasks as $task)
+                        <li>{{ $task->completed_at ? __('Done') : __('Open') }} · {{ $task->message }}</li>
+                    @endforeach
+                </ul>
+            @endif
+            @include('maint::checklist', ['manage' => ! $item->completed_at])
+            @if ($item->schedule_id)
+                <a href="{{ route('maint.native', $item->id) }}">{{ __('Review linked schedule') }}</a>
+            @endif
             @if ($latest)
                 <form method="post" action="{{ route('maint.progress.withdraw', $item->id) }}">
                     @csrf

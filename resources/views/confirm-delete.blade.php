@@ -16,7 +16,7 @@
                     <p class="text-muted">{{ __('Created') }} {{ $item->created_at }}</p>
                     <p>{{ __('This permanently deletes the item. You cannot reopen it from History.') }}</p>
                     @if ($item->kind === 'notice')
-                        <p>{{ __('All progress notes and public updates will also be deleted. The LibreNMS maintenance schedule will stay unchanged.') }}</p>
+                        <p>{{ __('All progress notes and public updates will also be deleted. Checklist tasks will stay in To-Dos or History. The audit log and native schedule will be retained.') }}</p>
                     @endif
                     <form method="post" action="{{ route('maint.items.destroy', $item->id) }}">
                         @csrf

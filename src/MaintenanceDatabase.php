@@ -30,6 +30,8 @@ enum MaintenanceDatabase: string
 
     private const IMPACT = '2026_12_28_000002_add_service_impact';
 
+    private const WORKFLOW = '2026_12_29_000001_add_maintenance_workflows';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -56,7 +58,14 @@ enum MaintenanceDatabase: string
             $ran = $migrator->repositoryExists() ? $migrator->getRepository()->getRan() : [];
             $schema = Schema::connection(self::CONNECTION);
             $exists = $schema->hasTable('maint_items');
-            if (! in_array(self::INITIAL, $files, true) || ! in_array(self::DEVICE, $files, true)
+            $workflow = in_array(self::WORKFLOW, $ran, true);
+            if (! in_array(self::WORKFLOW, $files, true)
+                || $schema->hasTable('maint_templates') !== $workflow
+                || $schema->hasTable('maint_audit') !== $workflow
+                || ($workflow && (! $schema->hasColumns('maint_templates', ['id', 'name', 'minutes', 'tasks', 'draft', 'message'])
+                    || ! $schema->hasColumns('maint_audit', ['id', 'item_id', 'actor', 'action', 'details', 'created_at'])))
+                || ($exists && $schema->hasColumns('maint_items', ['targets', 'parent_id', 'schedule_id', 'draft'])) !== $workflow
+                || ! in_array(self::INITIAL, $files, true) || ! in_array(self::DEVICE, $files, true)
                 || ($exists && $schema->hasColumn('maint_items', 'device_id')) !== in_array(self::DEVICE, $ran, true)
                 || ! in_array(self::IMPACT, $files, true)
                 || ($schema->hasTable('maint_updates') && $schema->hasColumn('maint_updates', 'impact')) !== in_array(self::IMPACT, $ran, true)

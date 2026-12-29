@@ -37,6 +37,9 @@
                                         <i class="fa fa-undo" aria-hidden="true"></i>
                                         {{ $item->kind === 'notice' ? __('Reopen notice') : __('Reopen to-do') }}
                                     </button>
+                                    @if ($item->schedule_id)
+                                        <a class="btn btn-default btn-xs" href="{{ route('maint.native', $item->id) }}">{{ __('Review or end schedule') }}</a>
+                                    @endif
                                     <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}">{{ __('Delete') }}</a>
                                 </form>
                             </li>

@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.5
+# LibreNMS Maintenance v0.0.6
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,11 +8,11 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
-## New in v0.0.5
+## New in v0.0.6
 
-[Release notes](releases/v0.0.5.md) · Import LibreNMS schedules, review alert coverage and publish quick updates with service impact, overdue warnings and a completion message.
+[Release notes](releases/v0.0.6.md) · Manage native schedules, multiple targets, checklists, reusable templates, audit history and branded customer previews.
 
-**Updating from v0.0.4 or earlier?** Back up the plugin database, open **Maintenance → Settings → Test Migrations** and select **Run Database Upgrade**. Existing notices inherit the most recent recorded maintenance window. Edit notices without dates to set their window.
+**Upgrading from v0.0.5 or earlier?** Back up the plugin database. After updating, open **Maintenance → Settings → Test Migrations**, select **Run Database Upgrade** and check again. This adds notice fields, templates and an audit table. Existing data and native alert schedules are preserved.
 
 ## Install from Packagist
 
@@ -73,6 +73,29 @@ If discovery was skipped, you pulled a linked checkout, a URL changed without a 
 Open **Maintenance → Settings** and select **Test Migrations**. If migrations are pending, back up the plugin database, select **Run Database Upgrade**, then test again. Open **Maintenance Notices** and **To-Dos** to verify that your items load.
 
 ## Manage notices and to-dos
+
+### Schedule and verify maintenance
+
+1. On **Maintenance Notices**, choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Set the window and save. The notice and widget check coverage for the current members of each assignment.
+2. Select **Schedule**. Review any existing or partially overlapping schedules. Choose a title and **Skip Alerts**, **Mute Alerts** or **Run Alerts**. Confirm the change to create a native one-time schedule. Review and acknowledge any conflicts before proceeding.
+3. Before the window expires, open **Schedule** again to extend the notice and native stop time together by 15, 30 or 60 minutes. An expiring suppression warning appears within 15 minutes on refresh. Use **Progress** to publish a revised customer finish time.
+4. Close the notice when the work is done. Review the linked schedule and confirm **End native maintenance now** if suppression should stop early. You can return from **History**. Closing or deleting a notice on its own leaves the schedule in place.
+
+Native changes require the corresponding LibreNMS permissions and visible targets. Automatic matches are informational. Only schedules created or imported with this version and linked to the notice can be changed here. The dates and all targets must still match. Review recurring series, broader assignments and mismatches in LibreNMS. Editing the notice or publishing a customer update does not silently change a native schedule.
+
+### Checklists
+
+Enter one task per line when posting a notice or expand **Manage checklist** to add tasks later. In **Progress → Manage checklist**, attach an existing open to-do. Both views share the same task records. Completing or reopening a to-do updates progress on the notice and dashboard. Detach a task to keep it as an independent to-do. Acknowledge outstanding work before closing. Unfinished tasks remain open. Deleting a notice detaches its tasks.
+
+### Templates, preview and audit
+
+In **Templates**, save a name, duration in minutes, internal description, checklist and optional customer draft with service impact. Choose **Use template** and enter the start time to calculate the stop. Review the fields before saving. Each notice retains its own copy. Templates never publish automatically.
+
+Select **Preview update** or **Preview completion** in Quick update or Progress. The private preview opens in another tab with the current branding and earlier public updates. It does not save the draft, change status or update the public feed. Return to the form to publish.
+
+**Audit** lists the operator, time, item ID, action and details for changes made after the upgrade. Filter by item ID. Deleting an item preserves its audit entries. The audit log, targets, templates and checklists are private.
+
+### Import existing work
 
 To reuse a native maintenance window, choose **Maintenance Notices → Import LibreNMS schedule → Review schedule**. Select one assigned device and review the proposed window, then select **Import private notice**. You need permission to view the schedule and device. A recurring schedule suggests the current or next occurrence. You can choose another covered window. Import copies the schedule ID and title into the internal message. Later changes to the schedule affect coverage checks but do not rewrite the notice.
 
