@@ -18,6 +18,10 @@ final class PublicStatusFeed
                 $notices[] = [
                     'id' => (int) $latest->item_id,
                     'title' => $latest->title,
+                    'area' => $latest->area ?? null,
+                    'restoration_at' => self::date($latest->restoration_at ?? null),
+                    'url' => route('maint.event', $latest->item_id),
+                    'calendar_url' => route('maint.ics', $latest->item_id),
                     'impact' => $latest->impact,
                     'overdue' => ProgressController::overdue($latest),
                     'status' => $status,

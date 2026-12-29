@@ -29,6 +29,10 @@ final class ItemController
         $status = MaintenanceDatabase::status();
         $data = $status === MaintenanceDatabase::Ready ? ActiveItems::load($kind) : [];
 
+        if ($status === MaintenanceDatabase::Ready && request()->boolean('mine')) {
+            $uid = (int) request()->user()?->getAuthIdentifier();
+            $data['items']->put($kind, $data['items']->get($kind, collect())->filter(fn ($item) => in_array($uid, Planning::team($item), true)));
+        }
         if ($kind === 'notice' && $status === MaintenanceDatabase::Ready) {
             $db = DB::connection('maint');
             $data['templates'] = $db->table('maint_templates')->orderBy('name')->get();
@@ -89,6 +93,7 @@ final class ItemController
             $id = $items->insertGetId($fields + ['created_at' => now(), 'updated_at' => now()]);
             Workflow::log($id, 'Created ' . $fields['kind'], $fields['starts_at'] ?? '');
             Workflow::addTasks($id, $tasks);
+            MaintenanceJobs::queue((clone $items)->find($id), 'assigned', null, (string) $id, 'team');
         });
 
         return redirect()->route('maint.items.' . $fields['kind']);
@@ -107,6 +112,7 @@ final class ItemController
         return view('maint::management', [
             'databaseStatus' => MaintenanceDatabase::Ready,
             'editing' => $item,
+            'technicians' => Planning::users(),
             'extras' => json_decode($item->targets ?? '[]', true),
             'kind' => $item->kind,
             'label' => $item->kind === 'notice' ? 'Edit maintenance notice' : 'Edit to-do',
@@ -127,9 +133,19 @@ final class ItemController
             $query->update($fields + ['updated_at' => now()]);
             $changes = [];
             foreach ($fields as $key => $value) {
+                if ($key === 'recipients') {
+                    if ((string) $item->recipients !== (string) $value) {
+                        $changes[] = 'customer recipients changed';
+                    }
+                    continue;
+                }
                 if ((string) $item->$key !== (string) $value) {
                     $changes[] = $key === 'message' ? 'message' : "$key: {$item->$key} → $value";
                 }
+            }
+            $after = (clone $query)->first();
+            if (Planning::team($item) !== Planning::team($after)) {
+                MaintenanceJobs::queue($after, 'assigned', null, (string) now()->getTimestampMs(), 'team');
             }
             Workflow::log($id, 'Edited ' . $item->kind, implode(', ', $changes));
 
@@ -183,6 +199,10 @@ final class ItemController
             }
         }
 
+        if ($kind === null || $request->hasAny(['planning', 'technician_id', 'supporting', 'recipients', 'auto_start'])) {
+            $fields += Planning::fields($request, $notice);
+        }
+
         return $fields;
     }
 
@@ -217,6 +237,7 @@ final class ItemController
             }
             $items->getConnection()->table('maint_items')->where('parent_id', $id)->update(['parent_id' => null]);
             Workflow::log($id, 'Deleted ' . $item->kind, $item->schedule_id ? 'Native schedule retained #' . $item->schedule_id : '');
+            $items->getConnection()->table('maint_deliveries')->where('item_id', $id)->delete();
             $items->where('id', $id)->delete();
 
             return redirect()->route($this->listRoute($item));
@@ -263,7 +284,13 @@ final class ItemController
                     Workflow::log($item->parent_id, $completed ? 'Completed task' : 'Reopened task', '#' . $id);
                 }
                 $query->update(['completed_at' => $completed ? now() : null, 'updated_at' => now()]);
+                if ($completed && $item->kind === 'notice') {
+                    MaintenanceJobs::published($id, true);
+                } elseif (! $completed) {
+                    Planning::removePending($id);
+                }
                 if ($completed && $item->schedule_id) {
+                    NativeController::endOnClose($id, request(), $this->plugins);
                     return redirect()->route('maint.native', $id);
                 }
                 if (! $completed && $item->kind === 'notice') {

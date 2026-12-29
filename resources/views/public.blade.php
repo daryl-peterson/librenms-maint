@@ -34,6 +34,9 @@
         .overdue{border-radius:8px;padding:8px 12px;font-weight:600;margin:12px 0}
         .update p{white-space:pre-wrap}
         summary{cursor:pointer;color:{{ $colors['link'] }};font-weight:600;margin-top:18px}
+        .tools{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+        a,.tools button{color:{{ $colors['link'] }}}
+        .tools button{border:0;background:none;padding:0;cursor:pointer;font:inherit;text-decoration:underline}
         footer{margin-top:26px;border-top:1px solid {{ $colors['border'] }};padding-top:16px}
     </style>
 </head>
@@ -53,8 +56,9 @@
         @endif
         <h1>Service maintenance</h1>
         <small>All times in {{ config('app.timezone') }} @unless ($preview ?? false)· Refreshes every minute @endunless</small>
+        @if ($single ?? false)<p><a href="{{ route('maint.public') }}">← All maintenance</a></p>@endif
     </header>
-    @if (!$groups->has('In progress') && !$groups->has('Scheduled'))
+    @if (!($single ?? false) && !$groups->has('In progress') && !$groups->has('Scheduled'))
         <article style="margin-top:24px">No active or upcoming maintenance has been posted.</article>
     @endif
     @foreach (['In progress', 'Scheduled', 'Completed'] as $section)
@@ -73,6 +77,8 @@
                 @if ($latest->impact)
                     <p><strong>Service impact</strong> · {{ \DRP\Maint\ProgressController::IMPACTS[$latest->impact] }}</p>
                 @endif
+                @if (!empty($latest->area))<p>Affected area · {{ $latest->area }}</p>@endif
+                @if (!$latest->completed_at && !empty($latest->restoration_at))<p>Estimated restoration · {{ $latest->restoration_at }}</p>@endif
                 <p class="window">Planned window · {{ \Carbon\Carbon::parse($latest->starts_at)->format('M j, Y H:i') }} – {{ \Carbon\Carbon::parse($latest->ends_at)->format('M j, Y H:i') }}</p>
                 @if ($latest->completed_at)
                     <strong>Maintenance completed · {{ $latest->completed_at }}</strong>
@@ -92,10 +98,41 @@
                         @endforeach
                     </details>
                 @endif
+                @unless ($preview ?? false)
+                    <div class="tools">
+                        @if (!$latest->completed_at)
+                            <strong data-start="{{ \Carbon\Carbon::parse($latest->starts_at,config('app.timezone'))->timestamp }}" data-stop="{{ \Carbon\Carbon::parse($latest->ends_at,config('app.timezone'))->timestamp }}"></strong>
+                        @endif
+                        <a href="{{ route('maint.event', $latest->item_id) }}">View event</a>
+                        <a href="{{ route('maint.ics', $latest->item_id) }}">Add to calendar</a>
+                        <button type="button" data-copy="{{ route('maint.event', $latest->item_id) }}">Copy link</button>
+                    </div>
+                @endunless
             </article>
         @endforeach
     @endforeach
     <footer>Last checked · {{ now()->format('M j, Y H:i:s') }}</footer>
 </main>
+@isset($nonce)
+<script nonce="{{ $nonce }}">
+function countdown() {
+    const now = Date.now()/1000;
+    document.querySelectorAll('[data-start]').forEach(el => {
+        const before = now < Number(el.dataset.start);
+        const seconds = Math.ceil(Number(before ? el.dataset.start : el.dataset.stop) - now);
+        el.textContent = seconds <= 0 ? '' : (before ? 'Starts in ' : 'Planned finish in ') +
+            Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s';
+    });
+}
+countdown();
+setInterval(countdown,1000);
+document.querySelectorAll('[data-copy]').forEach(button => button.onclick = async () => {
+    try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        button.textContent = 'Copied';
+    } catch { window.prompt('Copy link', button.dataset.copy); }
+});
+</script>
+@endisset
 </body>
 </html>

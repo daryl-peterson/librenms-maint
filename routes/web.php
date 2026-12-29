@@ -5,6 +5,8 @@ use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'can:plugin.admin'])->prefix('maint')->name('maint.')->group(function (): void {
+    Route::get('calendar', \DRP\Maint\CalendarController::class)->name('calendar');
+    Route::match(['get', 'post'], 'automation', \DRP\Maint\AutomationController::class)->name('automation');
     Route::match(['get', 'post'], 'items/{id}/schedule', \DRP\Maint\NativeController::class)->whereNumber('id')->name('native');
     Route::post('items/{id}/checklist', [\DRP\Maint\WorkflowController::class, 'checklist'])->whereNumber('id')->name('checklist');
     Route::match(['get', 'post'], 'templates', [\DRP\Maint\WorkflowController::class, 'templates'])->name('templates');
@@ -50,6 +52,8 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
     });
 
+Route::get('maintenance-status/{id}', [\DRP\Maint\PublicStatusController::class, 'event'])->whereNumber('id')->name('maint.event');
+Route::get('maintenance-status/{id}/calendar.ics', [\DRP\Maint\PublicStatusController::class, 'calendar'])->whereNumber('id')->name('maint.ics');
 Route::get('maintenance-status/json', [\DRP\Maint\PublicStatusController::class, 'feed'])->name('maint.feed');
 Route::get('maintenance-status', \DRP\Maint\PublicStatusController::class)->name('maint.public');
 

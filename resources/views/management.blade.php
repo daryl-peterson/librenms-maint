@@ -17,6 +17,9 @@
                         @if ($kind === 'notice')
                             <a class="pull-right" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('Public status page') }} ↗</a>
                         @endif
+                        @unless (isset($editing))
+                            <a href="{{ route('maint.items.'.$kind, request()->boolean('mine') ? [] : ['mine' => 1]) }}">{{ request()->boolean('mine') ? __('Show all') : ($kind === 'notice' ? __('My Maintenance') : __('My To-Dos')) }}</a>
+                        @endunless
                         <h1 class="h4" style="margin:0">{{ __($label) }}
                             @unless (isset($editing))
                                 <span class="badge">{{ count($items->get($kind, [])) }}</span>
@@ -48,6 +51,7 @@
                         @if ($kind === 'notice' && ! isset($editing))
                             <p><a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a></p>
                         @endif
+                        @include('maint::assign')
                         <div class="form-group">
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
                             <select id="maint-{{ $kind }}-device" name="device_id" class="form-control">

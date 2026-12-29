@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreNMS Maintenance v0.0.6 · Project guide</title>
+<title>LibreNMS Maintenance v0.0.7 · Project guide</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
@@ -38,12 +38,13 @@ li{margin-bottom:8px}
 <header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
 <main>
 <nav aria-label="Contents"><ul>
-<li><a href="#librenms-maintenance-v006" id="toc-librenms-maintenance-v006">LibreNMS Maintenance v0.0.6</a>
+<li><a href="#librenms-maintenance-v007" id="toc-librenms-maintenance-v007">LibreNMS Maintenance v0.0.7</a>
 <ul>
-<li><a href="#new-in-v006" id="toc-new-in-v006">New in v0.0.6</a></li>
+<li><a href="#new-in-v007" id="toc-new-in-v007">New in v0.0.7</a></li>
 <li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
 <li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
 <li><a href="#update-the-plugin" id="toc-update-the-plugin">Update the plugin</a></li>
+<li><a href="#planning-assignments-and-notifications" id="toc-planning-assignments-and-notifications">Planning, assignments and notifications</a></li>
 <li><a href="#manage-notices-and-to-dos" id="toc-manage-notices-and-to-dos">Manage notices and to-dos</a></li>
 <li><a href="#customer-maintenance-page" id="toc-customer-maintenance-page">Customer maintenance page</a></li>
 <li><a href="#history" id="toc-history">History</a></li>
@@ -51,14 +52,14 @@ li{margin-bottom:8px}
 <li><a href="#development" id="toc-development">Development</a></li>
 </ul></li>
 </ul></nav>
-<article><h1 id="librenms-maintenance-v006">LibreNMS Maintenance v0.0.6</h1>
+<article><h1 id="librenms-maintenance-v007">LibreNMS Maintenance v0.0.7</h1>
 <p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
 <p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
 <p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
 <p><a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
-<h2 id="new-in-v006">New in v0.0.6</h2>
-<p><a href="releases/v0.0.6.md">Release notes</a> · Manage native schedules, multiple targets, checklists, reusable templates, audit history and branded customer previews.</p>
-<p><strong>Upgrading from v0.0.5 or earlier?</strong> Back up the plugin database. After updating, open <strong>Maintenance → Settings → Test Migrations</strong>, select <strong>Run Database Upgrade</strong> and check again. This adds notice fields, templates and an audit table. Existing data and native alert schedules are preserved.</p>
+<h2 id="new-in-v007">New in v0.0.7</h2>
+<p><a href="releases/v0.0.7.md">Release notes</a> · Calendar, technician assignments, email rules, reminders, automatic starts and customer event links.</p>
+<p><strong>Upgrading from v0.0.6 or earlier?</strong> Back up the plugin database. Open <strong>Maintenance → Settings → Test Migrations</strong> after updating. Select <strong>Run Database Upgrade</strong> and test again. This adds planning fields, notification rules and a delivery queue. Email and automation default to off.</p>
 <h2 id="install-from-packagist">Install from Packagist</h2>
 <p>Use <code>dev-main</code> to track the latest commit on the <code>main</code> branch indexed by <a href="https://packagist.org/packages/daryl-peterson/librenms-maint">Packagist</a>. This includes changes between tagged releases.</p>
 <p>Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.</p>
@@ -90,13 +91,27 @@ li{margin-bottom:8px}
 <p>If discovery was skipped, you pulled a linked checkout, a URL changed without a route name change, or the cache could not be removed, run <code>./lnms route:clear</code> from the LibreNMS directory as the service account. The explicit cache clear in the commands above also covers older releases.</p>
 <h3 id="after-updating">After updating</h3>
 <p>Open <strong>Maintenance → Settings</strong> and select <strong>Test Migrations</strong>. If migrations are pending, back up the plugin database, select <strong>Run Database Upgrade</strong>, then test again. Open <strong>Maintenance Notices</strong> and <strong>To-Dos</strong> to verify that your items load.</p>
+<h2 id="planning-assignments-and-notifications">Planning, assignments and notifications</h2>
+<h3 id="calendar-and-workload">Calendar and workload</h3>
+<p>Open <strong>Calendar</strong> and select Month, Week or 30-day agenda. Choose a date, then filter by device hostname, location, technician or status. Select an event to open Progress. <strong>Check overlap</strong> flags shared devices with concurrent notices or overlapping schedule coverage. The private iCalendar download covers the displayed date range and active filters. It contains internal descriptions. Share the public event link with customers instead.</p>
+<p>Assign enabled LibreNMS users on the notice or to-do form. Use <strong>Manage checklist → Assign</strong> for individual tasks. <strong>My Maintenance</strong> includes primary and supporting assignments. <strong>My To-Dos</strong> includes assigned checklist tasks. These views retain the existing plugin administrator permission. Assignments grant no additional access. The audit log records task completion.</p>
+<h3 id="configure-email-and-reminders">Configure email and reminders</h3>
+<ol type="1">
+<li>Confirm that LibreNMS sends mail and its scheduler runs every minute. From the LibreNMS directory, <code>php artisan schedule:list</code> should list <code>maintenance-todos:tick</code>. Ensure the application URL is reachable by recipients.</li>
+<li>Open <strong>Settings → Notifications and automation</strong>. Delivery is off until you select rules. Select technician and customer events separately. Start with test addresses. The template is shared, so keep literal text suitable for customers. Use <code>{company}</code>, <code>{title}</code>, <code>{event}</code>, <code>{start}</code>, <code>{end}</code>, <code>{message}</code> and <code>{url}</code>. The mail uses the configured accent, company name and optional logo.</li>
+<li>On a notice, enter customer addresses under <strong>Customer email and automatic start</strong>. Each recipient receives a separate message. Customer messages require published updates. Staff messages can contain internal descriptions. Assign only authorized staff. Recipients and assignments never appear on the public page or in the JSON feed.</li>
+<li>Enable reminders for the day or hour before work. The scheduler checks the remaining time each minute and sends once per recipient, window and reminder type. A new notice inside a reminder period can qualify immediately. A technician can also receive a warning in the final 15 minutes of a linked suppression window. Delivery failures retry at five-minute intervals for up to three attempts. Check Audit for failures.</li>
+</ol>
+<h3 id="automation-and-customer-links">Automation and customer links</h3>
+<p>Automatic starts require both the global rule and the checkbox on a notice. The scheduler publishes the configured start message only during an open, published Scheduled window with matching internal dates. It never declares work completed. Enable the native end option in Settings if operators should be able to explicitly end an eligible schedule in the same action as confirming completion. Normal permissions, one-time schedule and target checks still apply.</p>
+<p>Use <strong>Quick update</strong> or <strong>Progress</strong> to enter the public affected area and estimated restoration. The estimate does not change alert suppression. Share <strong>Customer link</strong> after publishing. Each event has a link such as <code>/maintenance-status/125</code> and a calendar download at <code>/maintenance-status/125/calendar.ics</code>. Public links follow the feed, including withdrawal and the seven-day completion window. Downloaded calendars are snapshots. The public version 1 feed adds optional <code>area</code>, <code>restoration_at</code>, <code>url</code> and <code>calendar_url</code> fields.</p>
 <h2 id="manage-notices-and-to-dos">Manage notices and to-dos</h2>
 <h3 id="schedule-and-verify-maintenance">Schedule and verify maintenance</h3>
 <ol type="1">
 <li>On <strong>Maintenance Notices</strong>, choose a primary device or use <strong>Additional devices, groups and locations</strong> to select multiple targets. Set the window and save. The notice and widget check coverage for the current members of each assignment.</li>
 <li>Select <strong>Schedule</strong>. Review any existing or partially overlapping schedules. Choose a title and <strong>Skip Alerts</strong>, <strong>Mute Alerts</strong> or <strong>Run Alerts</strong>. Confirm the change to create a native one-time schedule. Review and acknowledge any conflicts before proceeding.</li>
 <li>Before the window expires, open <strong>Schedule</strong> again to extend the notice and native stop time together by 15, 30 or 60 minutes. An expiring suppression warning appears within 15 minutes on refresh. Use <strong>Progress</strong> to publish a revised customer finish time.</li>
-<li>Close the notice when the work is done. Review the linked schedule and confirm <strong>End native maintenance now</strong> if suppression should stop early. You can return from <strong>History</strong>. Closing or deleting a notice on its own leaves the schedule in place.</li>
+<li>Close the notice when the work is done. Review the linked schedule and confirm <strong>End native maintenance now</strong> if suppression should stop early. You can return from <strong>History</strong>. Closing or deleting a notice leaves the schedule in place unless you explicitly request ending it during completion.</li>
 </ol>
 <p>Native changes require the corresponding LibreNMS permissions and visible targets. Automatic matches are informational. Only schedules created or imported with this version and linked to the notice can be changed here. The dates and all targets must still match. Review recurring series, broader assignments and mismatches in LibreNMS. Editing the notice or publishing a customer update does not silently change a native schedule.</p>
 <h3 id="checklists">Checklists</h3>
@@ -216,7 +231,7 @@ li{margin-bottom:8px}
 <li>In <strong>Maintenance → Settings</strong>, test migrations and apply the pending upgrade for <code>maint_updates</code>. Existing notices stay private.</li>
 <li>Open <strong>Maintenance Notices</strong>, post an internal notice and select <strong>Progress</strong>. <strong>Save internal note</strong> adds a private timeline entry.</li>
 <li>Under <strong>Customer update</strong>, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select <strong>Publish customer update</strong>. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.</li>
-<li>Use <strong>Quick update</strong> on the notice list or <strong>Progress</strong> to publish changes. Choose <strong>Scheduled</strong>, <strong>In progress</strong>, <strong>Delayed</strong> or <strong>Verifying service</strong>. Status changes are manual. The newest update appears first, with earlier updates available below it.</li>
+<li>Use <strong>Quick update</strong> on the notice list or <strong>Progress</strong> to publish changes. Choose <strong>Scheduled</strong>, <strong>In progress</strong>, <strong>Delayed</strong> or <strong>Verifying service</strong>. Status changes are manual unless automatic starts are enabled for this notice. The newest update appears first, with earlier updates available below it.</li>
 <li>To finish, write a final public message, review the impact and select <strong>Publish and close</strong>. This sets the status to Completed and records the actual finish. <strong>Close without message</strong> keeps the previous message. Completed notices remain public for seven days. <strong>History → Progress</strong> retains the full timeline. <strong>Remove from public page</strong> hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.</li>
 </ol>
 <p>The impact selector offers <strong>No impact</strong>, <strong>Degraded service</strong>, <strong>Intermittent connectivity</strong>, <strong>Outage</strong> or <strong>Not specified</strong>. An open notice becomes overdue after its expected finish. Review alert coverage and update the expected finish or close the work. Customers see warnings based on published times only.</p>

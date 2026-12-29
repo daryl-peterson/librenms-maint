@@ -11,11 +11,11 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
-    public const VERSION = '0.0.6';
+    public const VERSION = '0.0.7';
 
     // Keep this list aligned with routes/web.php, including the dashboard widgets.
     private const ROUTES = [
-        'maint.appearance', 'maint.branding', 'maint.feed', 'maint.public',
+        'maint.automation', 'maint.calendar', 'maint.event', 'maint.ics', 'maint.appearance', 'maint.branding', 'maint.feed', 'maint.public',
         'widget.maint-notices', 'widget.maint-todos',
         'maint.database.test', 'maint.database.upgrade', 'maint.database.credentials',
         'maint.native', 'maint.checklist', 'maint.templates', 'maint.audit', 'maint.items.import', 'maint.items.notice', 'maint.items.todo', 'maint.items.history',
@@ -43,6 +43,10 @@ final class PluginProvider extends ServiceProvider {
         $this->mergeConfigFrom(__DIR__ . '/../config/maint.php', 'maint');
 
         if ($this->app->runningInConsole()) {
+            $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, function ($schedule) {
+                $schedule->call(fn () => MaintenanceJobs::run(app(PluginManagerInterface::class)))
+                    ->name('maintenance-todos:tick')->everyMinute()->withoutOverlapping(10);
+            });
             $this->app['events']->listen(CommandFinished::class, $this->clearStaleRouteCache(...));
         }
     }

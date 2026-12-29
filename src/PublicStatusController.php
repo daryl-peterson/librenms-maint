@@ -19,12 +19,23 @@ final class PublicStatusController
         return $this->respond($plugins, true);
     }
 
-    private function respond(PluginManagerInterface $plugins, bool $json): Response|JsonResponse
+    public function event(int $id, PluginManagerInterface $plugins): Response
     {
+        return $this->respond($plugins, false, $id);
+    }
+
+    public function calendar(int $id, PluginManagerInterface $plugins): Response
+    {
+        return $this->respond($plugins, false, $id, true);
+    }
+
+    private function respond(PluginManagerInterface $plugins, bool $json, ?int $id = null, bool $calendar = false): Response|JsonResponse
+    {
+        $nonce = base64_encode(random_bytes(18));
         $headers = [
             'Cache-Control' => 'no-store, private',
             'X-Robots-Tag' => 'noindex, nofollow',
-            'Content-Security-Policy' => "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            'Content-Security-Policy' => "default-src 'none'; script-src 'nonce-{$nonce}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         ];
         if (! $plugins->pluginEnabled(PluginProvider::NAME)) {
             return $json ? new JsonResponse(['error' => 'Not found'], 404, $headers) : new Response('Not found', 404, $headers);
@@ -37,9 +48,20 @@ final class PublicStatusController
                     ->where('i.kind', 'notice')->where('u.published', true)
                     ->where(fn ($query) => $query->whereNull('i.completed_at')
                         ->orWhere('i.completed_at', '>=', now()->subDays(7)))
+                    ->when($id !== null, fn ($query) => $query->where('i.id', $id))
                     ->orderByDesc('u.id')
-                    ->get(['u.item_id', 'u.title', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
+                    ->get(['u.item_id', 'u.title', 'u.area', 'u.restoration_at', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
                     ->groupBy('item_id');
+                if ($id !== null && $rows->isEmpty()) {
+                    return new Response('Not found', 404, $headers);
+                }
+                if ($calendar) {
+                    $event = $rows->first()->first();
+                    $event->url = route('maint.event', $id);
+                    $event->key = 'public-' . $id;
+
+                    return CalendarFile::download([$event]);
+                }
                 $groups = $rows->groupBy(function ($timeline) {
                     $current = $timeline->first();
 
@@ -56,7 +78,7 @@ final class PublicStatusController
                     return new JsonResponse(PublicStatusFeed::build($groups, $branding), 200, $headers);
                 }
 
-                return new Response(view('maint::public', $branding + ['groups' => $groups, 'states' => ProgressController::LABELS])->render(), 200, $headers);
+                return new Response(view('maint::public', $branding + ['nonce' => $nonce, 'single' => $id !== null, 'groups' => $groups, 'states' => ProgressController::LABELS])->render(), 200, $headers);
             }
         } catch (\Throwable $error) {
             report($error);

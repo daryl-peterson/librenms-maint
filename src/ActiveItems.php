@@ -42,6 +42,8 @@ final class ActiveItems {
             $notice->published = $notice->latest !== null;
         }
 
-        return compact('items', 'devices');
+        $technicians = Planning::users();
+
+        return compact('items', 'devices', 'technicians');
     }
 }

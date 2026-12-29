@@ -140,6 +140,22 @@ final class NativeController
         return redirect()->route('maint.native', $id)->with('maint_success', __('Schedule saved. Publish any customer-facing changes through Progress.'));
     }
 
+    public static function endOnClose(int $id, Request $request, PluginManagerInterface $plugins): void
+    {
+        if (! $request->boolean('end_native') || ! AutomationController::settings()['end']) {
+            return;
+        }
+        $item = DB::connection('maint')->table('maint_items')->find($id);
+        if (! $item->schedule_id) {
+            return;
+        }
+        $linked = AlertSchedule::findOrFail($item->schedule_id);
+        $action = Request::create('/', 'POST', [
+            'operation' => 'end', 'confirm' => 1, 'revision' => self::revision($item, $linked),
+        ]);
+        (new self())($action, $id, $plugins);
+    }
+
     private static function revision(object $item, ?AlertSchedule $linked): string
     {
         return hash('sha256', serialize([

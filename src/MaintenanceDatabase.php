@@ -32,6 +32,8 @@ enum MaintenanceDatabase: string
 
     private const WORKFLOW = '2026_12_29_000001_add_maintenance_workflows';
 
+    private const PLANNING = '2026_12_30_000001_add_planning';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -59,7 +61,13 @@ enum MaintenanceDatabase: string
             $schema = Schema::connection(self::CONNECTION);
             $exists = $schema->hasTable('maint_items');
             $workflow = in_array(self::WORKFLOW, $ran, true);
-            if (! in_array(self::WORKFLOW, $files, true)
+            $planning = in_array(self::PLANNING, $ran, true);
+            if (! in_array(self::PLANNING, $files, true)
+                || $schema->hasTable('maint_rules') !== $planning
+                || $schema->hasTable('maint_deliveries') !== $planning
+                || ($exists && $schema->hasColumns('maint_items', ['technician_id', 'supporting', 'recipients', 'auto_start'])) !== $planning
+                || ($schema->hasTable('maint_updates') && $schema->hasColumns('maint_updates', ['area', 'restoration_at'])) !== $planning
+                || ! in_array(self::WORKFLOW, $files, true)
                 || $schema->hasTable('maint_templates') !== $workflow
                 || $schema->hasTable('maint_audit') !== $workflow
                 || ($workflow && (! $schema->hasColumns('maint_templates', ['id', 'name', 'minutes', 'tasks', 'draft', 'message'])

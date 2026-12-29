@@ -58,6 +58,7 @@ final class PluginTest extends TestCase
         $app->instance(PluginManagerInterface::class, $this->plugins);
         $app->register(PluginProvider::class);
         $app->boot();
+        DB::statement('CREATE TABLE users (user_id INTEGER PRIMARY KEY, username TEXT, email TEXT, enabled INTEGER)');
         $app['router']->get('plugin/{plugin}', fn () => 'Plugin')->name('plugin.page');
         $app['router']->get('plugin/settings/{plugin}', fn () => 'Settings')->name('plugin.settings');
         $app['router']->get('select/targets', fn () => 'Targets')->name('ajax.select.devices-groups-locations');
@@ -1018,6 +1019,169 @@ final class PluginTest extends TestCase
         $this->workflowRequest('templates', 'POST', ['operation' => 'delete', 'id' => 1, 'confirm' => 1]);
         self::assertStringContainsString('Operator', $this->workflowRequest('audit')->render());
         self::assertStringContainsString('Short interruption', $this->renderItems('notice'));
+    }
+
+    private function planSetup(): void
+    {
+        MaintenanceDatabase::upgrade();
+        DB::table('users')->insert([
+            ['user_id' => 11, 'enabled' => 1, 'username' => 'Avery', 'email' => 'avery@example.net'],
+            ['user_id' => 12, 'enabled' => 1, 'username' => 'Taylor', 'email' => 'taylor@example.net'],
+        ]);
+        $this->user->user_id = 11;
+    }
+
+    private function saveRules(array $changes): void
+    {
+        $this->workflowRequest('automation', 'POST', $changes + [
+            'subject' => '{company} {event} {title}', 'body' => "{message}\n{url}",
+            'start_message' => 'Public start',
+        ]);
+    }
+
+    public function testPlanningCalendarAndPersonalAssignments(): void
+    {
+        $this->planSetup();
+        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'Test maintenance',
+            'technician_id' => 11, 'supporting' => [12], 'tasks' => 'Validate routing']);
+        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'Other maintenance']);
+        $this->workflowRequest('items.update', 'PATCH', ['message' => 'Validate routing', 'technician_id' => 11], 2);
+        $html = $this->workflowRequest('items.notice', 'GET', ['mine' => 1])->render();
+        self::assertStringContainsString('Taylor', $html);
+        self::assertStringNotContainsString('Other maintenance', $html);
+        self::assertStringContainsString('Validate routing', $this->workflowRequest('items.todo', 'GET', ['mine' => 1])->render());
+        foreach (['month', 'week', 'agenda'] as $mode) {
+            $filters = ['date' => '2026-12-28', 'mode' => $mode, 'technician' => 12];
+            $html = $this->workflowRequest('calendar', 'GET', $filters)->render();
+            self::assertStringContainsString('Test maintenance', $html);
+            self::assertStringNotContainsString('Other maintenance', $html);
+        }
+        $ics = $this->workflowRequest('calendar', 'GET', ['ics' => 1] + $filters)->getContent();
+        self::assertStringContainsString('DTSTART:20261228T103000Z', $ics);
+        self::assertStringNotContainsString('Other maintenance', $ics);
+        self::assertStringContainsString('Email subject', $this->workflowRequest('automation')->render());
+    }
+
+    public function testPublicLinksAndCalendarRespectWithdrawal(): void
+    {
+        $this->planSetup();
+        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'PRIVATE', 'technician_id' => 11]);
+        self::assertSame(404, $this->workflowRequest('event', 'GET', [], 1)->status());
+        $this->workflowRequest('progress.store', 'POST', self::WINDOW + [
+            'audience' => 'public', 'status' => 'working', 'area' => 'West county', 'restoration_at' => '2026-12-28T11:00',
+            'title' => "Fiber, work\nATTENDEE:bad", 'body' => 'Service update',
+        ], 1);
+        $html = $this->workflowRequest('event', 'GET', [], 1)->getContent();
+        foreach (['West county', 'Estimated restoration', 'Copy link', 'data-start'] as $text) {
+            self::assertStringContainsString($text, $html);
+        }
+        $ics = $this->workflowRequest('ics', 'GET', [], 1)->getContent();
+        self::assertStringContainsString('BEGIN:VEVENT', $ics);
+        self::assertStringNotContainsString("\nATTENDEE:", $ics);
+        $json = $this->workflowRequest('feed')->getContent();
+        foreach (['Avery','PRIVATE','technician_id'] as $text) {
+            self::assertStringNotContainsString($text, $html . $ics . $json);
+        }
+        $this->workflowRequest('progress.withdraw', 'POST', [], 1);
+        self::assertSame(404, $this->workflowRequest('ics', 'GET', [], 1)->status());
+        self::assertSame(404, $this->workflowRequest('event', 'GET', [], 1)->status());
+    }
+
+    public function testTimedRemindersAutomaticStartAndMailPrivacy(): void
+    {
+        $this->planSetup();
+        $clock = \Carbon\CarbonImmutable::parse('2026-12-27 10:30:00', 'UTC');
+        \Carbon\Carbon::setTestNow($clock);
+        try {
+            $messages = [];
+            $send = function ($to, $subject, $body) use (&$messages) {
+                $messages[$to][] = $subject . $body;
+                return true;
+            };
+            $tick = fn () => \DRP\Maint\MaintenanceJobs::run($this->plugins, $send);
+            $events = ['day', 'hour', 'working', 'scheduled', 'completed', 'overdue'];
+            $this->saveRules(['start' => 1, 'customer' => $events, 'team' => $events]);
+            $this->workflowRequest('items.store', 'POST', self::WINDOW + [
+                'kind' => 'notice', 'message' => 'SECRET', 'technician_id' => 11, 'supporting' => [12],
+                'recipients' => 'customer@example.net', 'auto_start' => 1,
+            ]);
+            $this->workflowRequest('progress.store', 'POST', self::WINDOW + [
+                'audience' => 'public', 'status' => 'scheduled', 'title' => 'Network', 'body' => 'Public maintenance',
+            ], 1);
+            $tick();
+            $tick();
+            self::assertCount(2, $messages['customer@example.net']);
+            \Carbon\Carbon::setTestNow($clock->addHours(23));
+            $tick();
+            \Carbon\Carbon::setTestNow($clock->addDay());
+            $tick();
+            $tick();
+            self::assertCount(4, $messages['customer@example.net']);
+            self::assertStringContainsString('Public start', $this->customerPage()->getContent());
+            self::assertCount(4, $messages['avery@example.net']);
+            self::assertCount(4, $messages['taylor@example.net']);
+            \Carbon\Carbon::setTestNow($clock->addHours(26));
+            $tick();
+            self::assertNull(DB::connection('maint')->table('maint_items')->value('completed_at'));
+            $this->workflowRequest('items.complete', 'POST', [], 1);
+            $tick();
+            self::assertCount(6, $messages['customer@example.net']);
+            self::assertStringNotContainsString('SECRET', implode('', $messages['customer@example.net']));
+            self::assertStringContainsString('SECRET', implode('', $messages['avery@example.net']));
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
+
+    public function testChecklistAssignmentsAndAutomaticEndRequireOptIn(): void
+    {
+        $create = $this->nativeFixture();
+        DB::table('users')->insert(['user_id' => 11, 'enabled' => 1, 'username' => 'Avery', 'email' => 'avery@example.net']);
+        $this->workflowRequest('native', 'POST', $create, 1);
+        $this->saveRules(['end' => 1, 'team' => ['assigned','expiry']]);
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'add', 'tasks' => 'Check fiber'], 1);
+        $this->workflowRequest('checklist', 'POST', ['operation' => 'assign', 'task' => 2, 'technician_id' => 11], 1);
+        self::assertSame(11, DB::connection('maint')->table('maint_items')->find(2)->technician_id);
+        DB::connection('maint')->table('maint_items')->where('id', 1)->update(['technician_id' => 11]);
+        $subjects = [];
+        \DRP\Maint\MaintenanceJobs::run($this->plugins, function ($email, $subject) use (&$subjects) {
+            $subjects[] = $subject;
+            return true;
+        });
+        self::assertStringContainsString('Suppression ending', implode('', $subjects));
+        self::assertStringContainsString('Assignment', implode('', $subjects));
+        $stop = DB::table('alert_schedule')->value('end');
+        $this->workflowRequest('items.complete', 'POST', ['close_unfinished' => 1, 'end_native' => 1], 1);
+        self::assertLessThan($stop, DB::table('alert_schedule')->value('end'));
+    }
+
+    public function testDefaultSilenceAndWithdrawalBeforeDelivery(): void
+    {
+        $this->planSetup();
+        $db = DB::connection('maint');
+        $fields = self::WINDOW + ['kind' => 'notice', 'message' => 'Internal', 'recipients' => 'customer@example.net'];
+        $this->workflowRequest('items.store', 'POST', $fields);
+        $post = self::WINDOW + ['audience' => 'public', 'title' => 'Fiber', 'status' => 'scheduled', 'body' => 'Work'];
+        $this->workflowRequest('progress.store', 'POST', $post, 1);
+        self::assertSame(0, $db->table('maint_deliveries')->count());
+        $this->saveRules(['customer' => ['update']]);
+        $this->workflowRequest('progress.store', 'POST', $post, 1);
+        self::assertSame(1, $db->table('maint_deliveries')->count());
+        \DRP\Maint\MaintenanceJobs::run($this->plugins, fn () => false);
+        self::assertSame(1, $db->table('maint_deliveries')->value('attempts'));
+        $this->workflowRequest('progress.withdraw', 'POST', [], 1);
+        self::assertSame(0, $db->table('maint_deliveries')->count());
+    }
+
+    public function testCalendarConflictsAndLocation(): void
+    {
+        $this->nativeFixture();
+        $row = (array) DB::connection('maint')->table('maint_items')->find(1);
+        unset($row['id']);
+        DB::connection('maint')->table('maint_items')->insert($row);
+        $html = $this->workflowRequest('calendar', 'GET', ['device' => 'core', 'location' => 'office'])->render();
+        self::assertStringContainsString('Check overlap', $html);
+        self::assertStringNotContainsString('Private repair', $this->workflowRequest('calendar', 'GET', ['device' => 'missing'])->render());
     }
 
     private function finishCommand(string $command = 'package:discover', int $code = 0): string

@@ -1,0 +1,77 @@
+<?php
+
+namespace DRP\Maint;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class Planning
+{
+    public static function users()
+    {
+        return User::query()->where('enabled', 1)->orderBy('username')->pluck('username', 'user_id');
+    }
+
+    public static function team(object $item): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', [
+            $item->technician_id ?? null, ...json_decode($item->supporting ?? '[]', true),
+        ]))));
+    }
+
+    public static function fields(Request $request, bool $notice): array
+    {
+        $rules = ['technician_id' => 'nullable|integer|min:1'];
+        if ($notice) {
+            $rules += [
+                'supporting' => 'array|max:50', 'supporting.*' => 'integer|distinct|min:1',
+                'recipients' => 'nullable|string|max:5000', 'auto_start' => 'boolean',
+            ];
+        }
+        $data = $request->validate($rules);
+        $primary = $data['technician_id'] ?? null;
+        $others = array_values(array_diff(array_map('intval', $data['supporting'] ?? []), [(int) $primary]));
+        $ids = array_filter([$primary, ...$others]);
+        if ($ids && array_diff($ids, self::users()->keys()->all())) {
+            throw ValidationException::withMessages(['technician_id' => __('Choose enabled LibreNMS users.')]);
+        }
+        $fields = ['technician_id' => $primary];
+        if ($notice) {
+            $emails = self::addresses($data['recipients'] ?? '');
+            if (count($emails) > 100 || array_filter($emails, fn ($email) => ! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254)) {
+                throw ValidationException::withMessages(['recipients' => __('Enter up to 100 valid customer email addresses.')]);
+            }
+            $fields += [
+                'supporting' => json_encode($others), 'recipients' => implode("\n", $emails),
+                'auto_start' => $request->boolean('auto_start'),
+            ];
+        }
+
+        return $fields;
+    }
+
+    public static function addresses(?string $list): array
+    {
+        return array_values(array_unique(preg_split('/[\s,;]+/', trim($list ?? ''), -1, PREG_SPLIT_NO_EMPTY)));
+    }
+
+    public static function status(object $item): string
+    {
+        if ($item->completed_at) {
+            return 'completed';
+        }
+        if (ProgressController::overdue($item)) {
+            return 'overdue';
+        }
+
+        return $item->latest->status ?? ($item->starts_at <= now(config('app.timezone'))->toDateTimeString() ? 'working' : 'scheduled');
+    }
+
+    public static function removePending(int $id, bool $customerOnly = false): void
+    {
+        DB::connection('maint')->table('maint_deliveries')->where('item_id', $id)->whereNull('sent_at')
+            ->when($customerOnly, fn ($q) => $q->where('audience', 'customer'))->delete();
+    }
+}

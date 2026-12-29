@@ -53,6 +53,7 @@ final class ProgressController
 
         return view('maint::progress', [
             'item' => $item, 'updates' => $updates, 'latest' => $updates->firstWhere('published', true),
+            'technicians' => Planning::users(),
             'availableTasks' => DB::connection('maint')->table('maint_items')->where('kind', 'todo')->whereNull('completed_at')->whereNull('parent_id')->get(),
             'states' => self::LABELS,
         ]);
@@ -68,6 +69,8 @@ final class ProgressController
         if ($public) {
             $rules += self::WINDOW_RULES + [
                 'title' => 'required|string|max:160',
+                'area' => 'nullable|string|max:200',
+                'restoration_at' => 'nullable|date_format:Y-m-d\TH:i|after:starts_at',
                 'impact' => 'nullable|string|in:' . implode(',', array_keys(self::IMPACTS)),
                 'status' => 'required|in:' . implode(',', array_keys(self::STATES)),
             ];
@@ -77,6 +80,9 @@ final class ProgressController
         if ($public) {
             if ($complete) {
                 $fields['status'] = 'completed';
+            }
+            if (! empty($fields['restoration_at'])) {
+                $fields['restoration_at'] = str_replace('T', ' ', $fields['restoration_at']) . ':00';
             }
             foreach (['starts_at', 'ends_at'] as $date) {
                 $fields[$date] = str_replace('T', ' ', $fields[$date]) . ':00';
@@ -113,6 +119,12 @@ final class ProgressController
             $db->table('maint_updates')->insert($fields + [
                 'item_id' => $id, 'published' => $public, 'status' => 'internal', 'created_at' => now(),
             ]);
+            if ($public) {
+                MaintenanceJobs::published($id, $complete);
+                if ($complete) {
+                    NativeController::endOnClose($id, $request, $this->plugins);
+                }
+            }
         });
 
         if ($complete) {
@@ -135,6 +147,7 @@ final class ProgressController
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id) {
             abort_unless($notice->lockForUpdate()->first(), 404);
+            Planning::removePending($id);
             Workflow::log($id, 'Withdrew public updates');
             $db->table('maint_updates')->where('item_id', $id)->update(['published' => false]);
         });

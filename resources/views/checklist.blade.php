@@ -14,6 +14,13 @@
                 @csrf
                 <input type="hidden" name="task" value="{{ $task->id }}">
                 <button class="btn btn-xs btn-default" name="operation" value="{{ $task->completed_at ? 'reopen' : 'finish' }}">{{ $task->completed_at ? __('Reopen') : __('Done') }}</button>
+                <select name="technician_id" aria-label="{{ __('Assigned technician') }}">
+                    <option value="">{{ __('Unassigned') }}</option>
+                    @foreach ($technicians as $uid => $name)
+                        <option value="{{ $uid }}" @selected($uid == $task->technician_id)>{{ $name }}</option>
+                    @endforeach
+                </select>
+                <button class="btn btn-xs btn-default" name="operation" value="assign">{{ __('Assign') }}</button>
                 <button class="btn btn-xs btn-link" name="operation" value="detach">{{ __('Detach') }}</button>
                 <span style="{{ $task->completed_at ? 'text-decoration:line-through' : '' }}">{{ $task->message }}</span>
             </form>

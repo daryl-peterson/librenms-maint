@@ -2,6 +2,12 @@
     @forelse ($items->get($kind, []) as $item)
         <li class="list-group-item" id="{{ $kind }}-{{ $item->id }}">
             @include('maint::device')
+            @if ($item->technician_id)
+                <p>{{ __('Assigned to') }} · {{ $technicians->get($item->technician_id, __('Unavailable')) }}</p>
+            @endif
+            @if ($item->supporting && $item->supporting !== '[]')
+                <p>{{ __('Supporting') }} · {{ $technicians->only(json_decode($item->supporting, true))->implode(', ') }}</p>
+            @endif
             @if ($item->parent_id)
                 <a href="{{ route('maint.progress.show', $item->parent_id) }}">{{ __('Checklist for notice') }} #{{ $item->parent_id }}</a>
             @endif
@@ -13,6 +19,7 @@
                     <p class="text-danger"><strong>{{ __('Overdue') }}</strong> · {{ __('The planned finish has passed. Check alert coverage and update customers.') }}</p>
                 @endif
                 @if ($item->published)
+                    <a href="{{ route('maint.event', $item->id) }}">{{ __('Customer link') }}</a>
                     <p>{{ __(\DRP\Maint\ProgressController::LABELS[$item->latest->status]) }}
                         @if ($item->latest->impact) · {{ __(\DRP\Maint\ProgressController::IMPACTS[$item->latest->impact]) }} @endif
                         · {{ $item->latest->created_at }}</p>

@@ -17,7 +17,8 @@ final class WorkflowController
     {
         Workflow::authorize($this->plugins);
         $data = $request->validate([
-            'operation' => 'required|in:add,attach,detach,finish,reopen',
+            'operation' => 'required|in:add,attach,detach,finish,reopen,assign',
+            'technician_id' => 'nullable|integer|min:1',
             'tasks' => 'required_if:operation,add|string|max:16000',
             'task' => 'required_unless:operation,add|integer|min:1',
         ]);
@@ -39,12 +40,18 @@ final class WorkflowController
             }
             abort_unless((clone $task)->lockForUpdate()->first(), 404);
             $fields = match ($op) {
+                'assign' => Planning::fields(request(), false),
                 'attach' => ['parent_id' => $id],
                 'detach' => ['parent_id' => null],
                 'finish' => ['completed_at' => now()],
                 'reopen' => ['completed_at' => null],
             };
             $task->update($fields + ['updated_at' => now()]);
+            if ($op === 'assign') {
+                $assigned = $db->table('maint_items')->find($data['task']);
+                MaintenanceJobs::queue($assigned, 'assigned', null, (string) now()->getTimestampMs(), 'team');
+                Workflow::log($assigned->id, 'Assigned task', (string) $assigned->technician_id);
+            }
             Workflow::log($id, 'Checklist ' . $op, '#' . $data['task']);
         });
 
