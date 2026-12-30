@@ -9,9 +9,24 @@ use Illuminate\Validation\ValidationException;
 
 final class Planning
 {
+    // LibreNMS user IDs are unsigned INTs. Reserve the next range in our BIGINT for contacts.
+    public const CONTACT_BASE = 4294967296;
+
     public static function users()
     {
-        return User::query()->where('enabled', 1)->orderBy('username')->pluck('username', 'user_id');
+        $users = User::query()->where('enabled', 1)->get(['user_id', 'username', 'realname']);
+        $names = $users->map(fn ($user) => trim((string) $user->realname) ?: $user->username);
+        $counts = $names->countBy();
+        $labels = $users->mapWithKeys(function ($user, $index) use ($names, $counts) {
+            $name = $names[$index];
+
+            return [$user->user_id => $counts[$name] > 1 ? "$name ($user->username)" : $name];
+        });
+        foreach (DB::connection('maint')->table('maint_contacts')->get() as $contact) {
+            $labels->put(self::CONTACT_BASE + $contact->id, $contact->name . ' · ' . __('No login'));
+        }
+
+        return $labels->sort(SORT_NATURAL | SORT_FLAG_CASE);
     }
 
     public static function team(object $item): array
@@ -35,7 +50,7 @@ final class Planning
         $others = array_values(array_diff(array_map('intval', $data['supporting'] ?? []), [(int) $primary]));
         $ids = array_filter([$primary, ...$others]);
         if ($ids && array_diff($ids, self::users()->keys()->all())) {
-            throw ValidationException::withMessages(['technician_id' => __('Choose enabled LibreNMS users.')]);
+            throw ValidationException::withMessages(['technician_id' => __('Choose an available technician.')]);
         }
         $fields = ['technician_id' => $primary];
         if ($notice) {

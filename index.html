@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreNMS Maintenance v0.0.7 · Project guide</title>
+<title>LibreNMS Maintenance v0.0.8 · Project guide</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
@@ -38,9 +38,9 @@ li{margin-bottom:8px}
 <header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
 <main>
 <nav aria-label="Contents"><ul>
-<li><a href="#librenms-maintenance-v007" id="toc-librenms-maintenance-v007">LibreNMS Maintenance v0.0.7</a>
+<li><a href="#librenms-maintenance-v008" id="toc-librenms-maintenance-v008">LibreNMS Maintenance v0.0.8</a>
 <ul>
-<li><a href="#new-in-v007" id="toc-new-in-v007">New in v0.0.7</a></li>
+<li><a href="#new-in-v008" id="toc-new-in-v008">New in v0.0.8</a></li>
 <li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
 <li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
 <li><a href="#update-the-plugin" id="toc-update-the-plugin">Update the plugin</a></li>
@@ -52,14 +52,14 @@ li{margin-bottom:8px}
 <li><a href="#development" id="toc-development">Development</a></li>
 </ul></li>
 </ul></nav>
-<article><h1 id="librenms-maintenance-v007">LibreNMS Maintenance v0.0.7</h1>
+<article><h1 id="librenms-maintenance-v008">LibreNMS Maintenance v0.0.8</h1>
 <p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
 <p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
 <p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
 <p><a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
-<h2 id="new-in-v007">New in v0.0.7</h2>
-<p><a href="releases/v0.0.7.md">Release notes</a> · Calendar, technician assignments, email rules, reminders, automatic starts and customer event links.</p>
-<p><strong>Upgrading from v0.0.6 or earlier?</strong> Back up the plugin database. Open <strong>Maintenance → Settings → Test Migrations</strong> after updating. Select <strong>Run Database Upgrade</strong> and test again. This adds planning fields, notification rules and a delivery queue. Email and automation default to off.</p>
+<h2 id="new-in-v008">New in v0.0.8</h2>
+<p><a href="releases/v0.0.8.md">Release notes</a> · Technician real names, reusable contacts without logins and unmonitored device names.</p>
+<p><strong>Upgrading from v0.0.7 or earlier?</strong> Back up the plugin database. Open <strong>Maintenance → Settings → Test Migrations</strong> after updating. Select <strong>Run Database Upgrade</strong> and test again. The new migration adds a technician contact list and a field for unmonitored device names.</p>
 <h2 id="install-from-packagist">Install from Packagist</h2>
 <p>Use <code>dev-main</code> to track the latest commit on the <code>main</code> branch indexed by <a href="https://packagist.org/packages/daryl-peterson/librenms-maint">Packagist</a>. This includes changes between tagged releases.</p>
 <p>Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.</p>
@@ -94,7 +94,7 @@ li{margin-bottom:8px}
 <h2 id="planning-assignments-and-notifications">Planning, assignments and notifications</h2>
 <h3 id="calendar-and-workload">Calendar and workload</h3>
 <p>Open <strong>Calendar</strong> and select Month, Week or 30-day agenda. Choose a date, then filter by device hostname, location, technician or status. Select an event to open Progress. <strong>Check overlap</strong> flags shared devices with concurrent notices or overlapping schedule coverage. The private iCalendar download covers the displayed date range and active filters. It contains internal descriptions. Share the public event link with customers instead.</p>
-<p>Assign enabled LibreNMS users on the notice or to-do form. Use <strong>Manage checklist → Assign</strong> for individual tasks. <strong>My Maintenance</strong> includes primary and supporting assignments. <strong>My To-Dos</strong> includes assigned checklist tasks. These views retain the existing plugin administrator permission. Assignments grant no additional access. The audit log records task completion.</p>
+<p>The technician list shows real names for enabled LibreNMS users. It shows usernames when names are missing or duplicated. To include someone without an account, open “Add technician without a login” before filling out a new notice or to-do. Enter their full name and select “Add technician”. The name stays available for future assignments. Contacts marked “No login” receive no technician emails. Use <strong>Manage checklist → Assign</strong> for individual tasks. <strong>My Maintenance</strong> includes primary and supporting assignments. <strong>My To-Dos</strong> includes assigned checklist tasks. These views retain the existing plugin administrator permission. Assignments grant no additional access. The audit log records task completion.</p>
 <h3 id="configure-email-and-reminders">Configure email and reminders</h3>
 <ol type="1">
 <li>Confirm that LibreNMS sends mail and its scheduler runs every minute. From the LibreNMS directory, <code>php artisan schedule:list</code> should list <code>maintenance-todos:tick</code>. Ensure the application URL is reachable by recipients.</li>
@@ -123,7 +123,7 @@ li{margin-bottom:8px}
 <h3 id="import-existing-work">Import existing work</h3>
 <p>To reuse a native maintenance window, choose <strong>Maintenance Notices → Import LibreNMS schedule → Review schedule</strong>. Select one assigned device and review the proposed window, then select <strong>Import private notice</strong>. You need permission to view the schedule and device. A recurring schedule suggests the current or next occurrence. You can choose another covered window. Import copies the schedule ID and title into the internal message. Later changes to the schedule affect coverage checks but do not rewrite the notice.</p>
 <p>Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. <strong>Progress</strong> starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.</p>
-<p>Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.</p>
+<p>For an unmonitored device, type its name in the device picker and choose the entry marked “Unmonitored”. This saves a label only. Choose a monitored device for native scheduling and alert suppression. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.</p>
 <p>Select <strong>Edit</strong> beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select <strong>Save changes</strong> to update the existing item or <strong>Cancel</strong> to return without saving. Reopen a closed item from History before editing it.</p>
 <p>Select <strong>Delete</strong> on an active item or in History to review its details. <strong>Cancel</strong> leaves it unchanged. <strong>Delete permanently</strong> removes the plugin record without changing the device or any LibreNMS maintenance schedule. Close or complete an item instead if you want to keep it in History.</p>
 <h2 id="customer-maintenance-page">Customer maintenance page</h2>

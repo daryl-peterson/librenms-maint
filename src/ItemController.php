@@ -72,6 +72,22 @@ final class ItemController
         return DB::connection('maint')->table('maint_items');
     }
 
+    public function contact(Request $request): RedirectResponse
+    {
+        Workflow::authorize($this->plugins);
+        $data = $request->validate(['name' => 'required|string|max:150', 'kind' => 'required|in:todo,notice']);
+        $name = trim($data['name']);
+        $db = DB::connection('maint');
+        $db->transaction(function () use ($db, $name) {
+            if ($db->table('maint_contacts')->insertOrIgnore(['name' => $name])) {
+                Workflow::log(null, 'Added technician', $name);
+            }
+        });
+        $id = $db->table('maint_contacts')->where('name', $name)->value('id');
+
+        return redirect()->route('maint.items.' . $data['kind'])->withInput(['technician_id' => Planning::CONTACT_BASE + $id]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $items = $this->items();
@@ -157,10 +173,17 @@ final class ItemController
 
     private function validatedFields(Request $request, ?string $kind = null): array
     {
+        $selection = $request->input('device_id');
+        $manual = is_string($selection) && str_starts_with($selection, 'manual:');
         $rules = [
             'device_id' => 'nullable|integer|min:1|max:4294967295',
             'message' => 'required|string|max:4000',
         ];
+        if ($manual) {
+            $request->merge(['manual_label' => trim(substr($selection, 7))]);
+            unset($rules['device_id']);
+            $rules['manual_label'] = ['required', 'string', 'max:255', 'regex:/^[^\p{Cc}]+$/u'];
+        }
         if ($kind === null) {
             $rules['kind'] = 'required|string|in:notice,todo';
         } elseif ($request->input('device_id') === 'keep') {
@@ -182,6 +205,13 @@ final class ItemController
             ];
         }
         $fields = $request->validate($rules);
+        if ($manual) {
+            $fields['device_label'] = $fields['manual_label'];
+            $fields['device_id'] = null;
+            unset($fields['manual_label']);
+        } elseif ($request->has('device_id') && $selection !== 'keep') {
+            $fields['device_label'] = null;
+        }
         if ($notice) {
             $keys = array_values(array_diff($fields['targets'] ?? [], [(string) ($fields['device_id'] ?? '')]));
             Targets::resolve($keys);

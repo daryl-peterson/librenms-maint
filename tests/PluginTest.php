@@ -58,7 +58,7 @@ final class PluginTest extends TestCase
         $app->instance(PluginManagerInterface::class, $this->plugins);
         $app->register(PluginProvider::class);
         $app->boot();
-        DB::statement('CREATE TABLE users (user_id INTEGER PRIMARY KEY, username TEXT, email TEXT, enabled INTEGER)');
+        DB::statement('CREATE TABLE users (user_id INTEGER PRIMARY KEY, username TEXT, realname TEXT, email TEXT, enabled INTEGER)');
         $app['router']->get('plugin/{plugin}', fn () => 'Plugin')->name('plugin.page');
         $app['router']->get('plugin/settings/{plugin}', fn () => 'Settings')->name('plugin.settings');
         $app['router']->get('select/targets', fn () => 'Targets')->name('ajax.select.devices-groups-locations');
@@ -1037,6 +1037,37 @@ final class PluginTest extends TestCase
             'subject' => '{company} {event} {title}', 'body' => "{message}\n{url}",
             'start_message' => 'Public start',
         ]);
+    }
+
+    public function testContactsAndManualDevices(): void
+    {
+        $this->planSetup();
+        DB::table('users')->where('user_id', 11)->update(['realname' => 'Avery Jones']);
+        $this->workflowRequest('items.contact', 'POST', ['kind' => 'todo', 'name' => 'Pat Smith']);
+        $html = $this->workflowRequest('items.todo')->render();
+        foreach (['Avery Jones', 'Taylor', 'Pat Smith', 'No login'] as $label) {
+            self::assertStringContainsString($label, $html);
+        }
+        self::assertSame(2, DB::table('users')->count());
+        $this->saveRules(['team' => ['assigned']]);
+        $db = DB::connection('maint');
+        $tech = \DRP\Maint\Planning::CONTACT_BASE + $db->table('maint_contacts')->value('id');
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Inspect',
+            'technician_id' => $tech, 'device_id' => 'manual:Spare <AP>']);
+        $row = $db->table('maint_items')->sole();
+        self::assertSame($tech, $row->technician_id);
+        self::assertNull($row->device_id);
+        self::assertSame('Spare <AP>', $row->device_label);
+        self::assertSame(0, $db->table('maint_deliveries')->count());
+        self::assertStringContainsString('Spare &lt;AP&gt;', $this->workflowRequest('items.todo')->render());
+        self::assertStringContainsString('manual:Spare &lt;AP&gt;', $this->workflowRequest('items.edit', 'GET', [], $row->id)->render());
+        DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT)');
+        DB::table('devices')->insert(['device_id' => 7, 'hostname' => 'test-router']);
+        $this->workflowRequest('items.update', 'PATCH', ['message' => 'Inspect', 'device_id' => 7], $row->id);
+        self::assertNull($db->table('maint_items')->sole()->device_label);
+        $this->workflowRequest('items.update', 'PATCH', ['message' => 'Inspect', 'device_id' => 'manual:123'], $row->id);
+        self::assertNull($db->table('maint_items')->sole()->device_id);
+        self::assertSame('123', $db->table('maint_items')->sole()->device_label);
     }
 
     public function testPlanningCalendarAndPersonalAssignments(): void

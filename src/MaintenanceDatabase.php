@@ -34,6 +34,8 @@ enum MaintenanceDatabase: string
 
     private const PLANNING = '2026_12_30_000001_add_planning';
 
+    private const CONTACTS = '2026_12_30_000002_add_maintenance_contacts';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -62,7 +64,11 @@ enum MaintenanceDatabase: string
             $exists = $schema->hasTable('maint_items');
             $workflow = in_array(self::WORKFLOW, $ran, true);
             $planning = in_array(self::PLANNING, $ran, true);
-            if (! in_array(self::PLANNING, $files, true)
+            $contacts = in_array(self::CONTACTS, $ran, true);
+            if (! in_array(self::CONTACTS, $files, true)
+                || $schema->hasTable('maint_contacts') !== $contacts
+                || ($exists && $schema->hasColumn('maint_items', 'device_label')) !== $contacts
+                || ! in_array(self::PLANNING, $files, true)
                 || $schema->hasTable('maint_rules') !== $planning
                 || $schema->hasTable('maint_deliveries') !== $planning
                 || ($exists && $schema->hasColumns('maint_items', ['technician_id', 'supporting', 'recipients', 'auto_start'])) !== $planning

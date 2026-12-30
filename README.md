@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.7
+# LibreNMS Maintenance v0.0.8
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,11 +8,11 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
-## New in v0.0.7
+## New in v0.0.8
 
-[Release notes](releases/v0.0.7.md) · Calendar, technician assignments, email rules, reminders, automatic starts and customer event links.
+[Release notes](releases/v0.0.8.md) · Technician real names, reusable contacts without logins and unmonitored device names.
 
-**Upgrading from v0.0.6 or earlier?** Back up the plugin database. Open **Maintenance → Settings → Test Migrations** after updating. Select **Run Database Upgrade** and test again. This adds planning fields, notification rules and a delivery queue. Email and automation default to off.
+**Upgrading from v0.0.7 or earlier?** Back up the plugin database. Open **Maintenance → Settings → Test Migrations** after updating. Select **Run Database Upgrade** and test again. The new migration adds a technician contact list and a field for unmonitored device names.
 
 ## Install from Packagist
 
@@ -78,7 +78,7 @@ Open **Maintenance → Settings** and select **Test Migrations**. If migrations 
 
 Open **Calendar** and select Month, Week or 30-day agenda. Choose a date, then filter by device hostname, location, technician or status. Select an event to open Progress. **Check overlap** flags shared devices with concurrent notices or overlapping schedule coverage. The private iCalendar download covers the displayed date range and active filters. It contains internal descriptions. Share the public event link with customers instead.
 
-Assign enabled LibreNMS users on the notice or to-do form. Use **Manage checklist → Assign** for individual tasks. **My Maintenance** includes primary and supporting assignments. **My To-Dos** includes assigned checklist tasks. These views retain the existing plugin administrator permission. Assignments grant no additional access. The audit log records task completion.
+The technician list shows real names for enabled LibreNMS users. It shows usernames when names are missing or duplicated. To include someone without an account, open “Add technician without a login” before filling out a new notice or to-do. Enter their full name and select “Add technician”. The name stays available for future assignments. Contacts marked “No login” receive no technician emails. Use **Manage checklist → Assign** for individual tasks. **My Maintenance** includes primary and supporting assignments. **My To-Dos** includes assigned checklist tasks. These views retain the existing plugin administrator permission. Assignments grant no additional access. The audit log records task completion.
 
 ### Configure email and reminders
 
@@ -123,7 +123,7 @@ To reuse a native maintenance window, choose **Maintenance Notices → Import Li
 
 Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. **Progress** starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.
 
-Items created before device assignments were introduced remain unassigned. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.
+For an unmonitored device, type its name in the device picker and choose the entry marked “Unmonitored”. This saves a label only. Choose a monitored device for native scheduling and alert suppression. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.
 
 Select **Edit** beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select **Save changes** to update the existing item or **Cancel** to return without saving. Reopen a closed item from History before editing it.
 

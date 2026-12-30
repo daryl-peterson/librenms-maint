@@ -48,6 +48,9 @@ final class MaintenanceJobs
             }
             $targets = $audience === 'team' ? Planning::team($item) : Planning::addresses($item->recipients);
             foreach ($targets as $target) {
+                if ($audience === 'team' && $target >= Planning::CONTACT_BASE) {
+                    continue;
+                }
                 DB::connection('maint')->table('maint_deliveries')->insertOrIgnore([
                     'token' => hash('sha256', implode('|', [$item->id, $event, $key, $audience, $target])),
                     'item_id' => $item->id, 'event' => $event, 'audience' => $audience,

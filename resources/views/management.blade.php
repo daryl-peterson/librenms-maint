@@ -41,6 +41,19 @@
                             <button class="btn btn-default">{{ __('Load') }}</button>
                         </form>
                     @endif
+                    @unless (isset($editing))
+                        <details style="margin:12px 15px 0" @if (isset($errors) && $errors->has('name')) open @endif>
+                            <summary style="cursor:pointer">{{ __('Add technician without a login') }}</summary>
+                            <form class="form-inline" method="post" action="{{ route('maint.items.contact') }}">
+                                @csrf
+                                <input type="hidden" name="kind" value="{{ $kind }}">
+                                <label for="contact-name">{{ __('Full name') }}</label>
+                                <input class="form-control" name="name" id="contact-name" required maxlength="150" value="{{ old('name') }}">
+                                <button class="btn btn-default">{{ __('Add technician') }}</button>
+                                <p class="help-block">{{ __('Saves a reusable name in Maintenance only. No account or email reminders. Add the name before filling out the form below.') }}</p>
+                            </form>
+                        </details>
+                    @endunless
                     <form class="panel-body" method="post" action="{{ isset($editing) ? route('maint.items.update', $editing->id) : route('maint.items.store') }}">
                         @csrf
                         @isset($editing)
@@ -56,7 +69,10 @@
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
                             <select id="maint-{{ $kind }}-device" name="device_id" class="form-control">
                                 <option></option>
-                                @if ($keepDevice ?? false)
+                                @php($choice = old('device_id', isset($editing->device_label) ? 'manual:'.$editing->device_label : null))
+                                @if (is_string($choice) && str_starts_with($choice, 'manual:'))
+                                    <option value="{{ $choice }}" selected>{{ substr($choice, 7) }} ({{ __('Unmonitored') }})</option>
+                                @elseif ($keepDevice ?? false)
                                     <option value="keep" selected>{{ __('Keep unavailable device') }}</option>
                                 @elseif (isset($selectedId))
                                     <option value="{{ $selectedId }}" selected>{{ $selectedName }}</option>
@@ -122,7 +138,16 @@
                                         });
                                     @endisset
                                 @endif
-                                init_select2('#maint-{{ $kind }}-device', 'device', {}, null, @js(__('Search devices')), {width: '100%'});
+                                init_select2('#maint-{{ $kind }}-device', 'device', {}, null, @js(__('Search devices or type a name')), {
+                                    width: '100%',
+                                    tags: true,
+                                    createTag: function (params) {
+                                        const name = (params.term || '').trim();
+                                        if (!name || name.length > 255) return null;
+                                        return {id: 'manual:' + name, text: name + ' (' + @js(__('Unmonitored')) + ')'};
+                                    },
+                                    insertTag: function (results, tag) { results.push(tag); }
+                                });
                             });
                         </script>
                     @endpush
