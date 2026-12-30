@@ -1,9 +1,20 @@
 @extends('layouts.librenmsv1')
 @section('title', __($label))
 @section('content')
+@php($todoList = $kind === 'todo' && ! isset($editing))
+@if ($todoList)
+    <style>
+        .maint-add { display:grid; gap:12px; align-items:end; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.3fr) minmax(105px,.55fr) minmax(0,2fr) auto }
+        .maint-add .form-group { min-width:0; margin:0 }
+        .maint-add textarea { min-height:34px; resize:vertical }
+        .maint-add .select2-container { max-width:100% }
+        @media (max-width:1199px) { .maint-add { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+        @media (max-width:600px) { .maint-add { grid-template-columns:minmax(0,1fr) } }
+    </style>
+@endif
 <div class="container-fluid">
     <div class="row">
-        <div class="col-xs-12 col-lg-6">
+        <div class="col-xs-12 {{ $todoList ? '' : 'col-lg-6' }}">
             <section class="panel panel-default">
                 <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.items.' . $kind])</div>
                 @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
@@ -18,7 +29,7 @@
                             <a class="pull-right" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('Public status page') }} ↗</a>
                         @endif
                         @unless (isset($editing))
-                            <a href="{{ route('maint.items.'.$kind, request()->boolean('mine') ? [] : ['mine' => 1]) }}">{{ request()->boolean('mine') ? __('Show all') : ($kind === 'notice' ? __('My Maintenance') : __('My To-Dos')) }}</a>
+                            <a class="{{ $todoList ? 'pull-right' : '' }}" href="{{ route('maint.items.'.$kind, request()->boolean('mine') ? [] : ['mine' => 1]) }}">{{ request()->boolean('mine') ? __('Show all') : ($kind === 'notice' ? __('My Maintenance') : __('My To-Dos')) }}</a>
                         @endunless
                         <h1 class="h4" style="margin:0">{{ __($label) }}
                             @unless (isset($editing))
@@ -64,6 +75,9 @@
                         @if ($kind === 'notice' && ! isset($editing))
                             <p><a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a></p>
                         @endif
+                        @if ($todoList)
+                            <div class="maint-add">
+                        @endif
                         @include('maint::assign')
                         <div class="form-group">
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
@@ -107,20 +121,52 @@
                             @endif
                             <p class="help-block">{{ __('Matching LibreNMS schedules appear after saving. Publish changes to customer times through Progress.') }}</p>
                         @endif
-                        <label class="sr-only" for="maint-{{ $kind }}">{{ __($label) }}</label>
-                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('message', $editing->message ?? $template->message ?? '') }}</textarea>
-                        @if ($kind === 'notice' && ! isset($editing))
-                            <label for="new-tasks">{{ __('Checklist, one task per line (optional)') }}</label>
-                            <textarea class="form-control" name="tasks" id="new-tasks" maxlength="16000">{{ old('tasks', $template->tasks ?? '') }}</textarea>
+                        @if ($kind === 'todo')
+                            <div class="form-group">
+                                <label for="todo-parent">{{ __('Maintenance (optional)') }}</label>
+                                <select class="form-control" id="todo-parent" name="parent_id">
+                                    <option value="">{{ __('Standalone') }}</option>
+                                    @foreach ($notices as $notice)
+                                        @if (! $notice->completed_at || ($editing->parent_id ?? null) == $notice->id)
+                                            <option value="{{ $notice->id }}" @selected(old('parent_id', $editing->parent_id ?? '') == $notice->id)>{{ $notice->label }}</option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="todo-priority">{{ __('Priority') }}</label>
+                                <select class="form-control" id="todo-priority" name="priority" required>
+                                    @foreach (\DRP\Maint\Planning::PRIORITIES as $rank => $priority)
+                                        <option value="{{ $rank }}" @selected(old('priority', $editing->priority ?? 2) == $rank)>{{ __($priority) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         @endif
-                        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : ($kind === 'notice' ? __('Post notice') : __('Add to-do')) }}</button>
-                        @isset($editing)
-                            <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}">{{ __('Cancel') }}</a>
-                        @endisset
+                        @if ($todoList)
+                            <div class="form-group">
+                                <label for="maint-todo">{{ __('To-do') }}</label>
+                                <textarea class="form-control" rows="1" id="maint-todo" name="message" maxlength="4000" required placeholder="{{ __('What needs doing?') }}">{{ old('message') }}</textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">{{ __('Add to-do') }}</button>
+                            </div>
+                        @else
+                            <label class="sr-only" for="maint-{{ $kind }}">{{ __($label) }}</label>
+                            <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required>{{ old('message', $editing->message ?? $template->message ?? '') }}</textarea>
+                            @if ($kind === 'notice' && ! isset($editing))
+                                <label for="new-tasks">{{ __('Checklist, one task per line (optional)') }}</label>
+                                <textarea class="form-control" name="tasks" id="new-tasks" maxlength="16000">{{ old('tasks', $template->tasks ?? '') }}</textarea>
+                            @endif
+                            <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : ($kind === 'notice' ? __('Post notice') : __('Add to-do')) }}</button>
+                            @isset($editing)
+                                <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}">{{ __('Cancel') }}</a>
+                            @endisset
+                        @endif
                     </form>
-                    @unless (isset($editing))
+                    @if ($todoList)
+                        @include('maint::todo-table')
+                    @elseif (! isset($editing))
                         @include('maint::items', ['manage' => true])
-                    @endunless
+                    @endif
                     @push('scripts')
                         <script>
                             $(function () {

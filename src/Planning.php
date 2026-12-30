@@ -9,6 +9,10 @@ use Illuminate\Validation\ValidationException;
 
 final class Planning
 {
+    public const PRIORITIES = [1 => 'Low', 2 => 'Normal', 3 => 'High', 4 => 'Urgent'];
+
+    public const PRIORITY_COLORS = [1 => '#526477', 2 => '#22669a', 3 => '#995100', 4 => '#b22436'];
+
     // LibreNMS user IDs are unsigned INTs. Reserve the next range in our BIGINT for contacts.
     public const CONTACT_BASE = 4294967296;
 

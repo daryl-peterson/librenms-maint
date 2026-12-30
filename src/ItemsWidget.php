@@ -28,6 +28,12 @@ abstract class ItemsWidget extends WidgetController {
             return e(__('Open Maintenance database settings to check the connection and migrations.'));
         }
 
-        return view('maint::widget', ActiveItems::load(static::KIND) + ['kind' => static::KIND]);
+        $data = ActiveItems::load(static::KIND);
+        if (static::KIND === 'todo') {
+            $linked = $data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all();
+            $data['notices'] = $linked ? Workflow::noticeChoices($linked, false) : collect();
+        }
+
+        return view('maint::widget', $data + ['kind' => static::KIND]);
     }
 }

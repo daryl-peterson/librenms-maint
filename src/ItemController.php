@@ -33,6 +33,9 @@ final class ItemController
             $uid = (int) request()->user()?->getAuthIdentifier();
             $data['items']->put($kind, $data['items']->get($kind, collect())->filter(fn ($item) => in_array($uid, Planning::team($item), true)));
         }
+        if ($kind === 'todo' && $status === MaintenanceDatabase::Ready) {
+            $data['notices'] = Workflow::noticeChoices($data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all());
+        }
         if ($kind === 'notice' && $status === MaintenanceDatabase::Ready) {
             $db = DB::connection('maint');
             $data['templates'] = $db->table('maint_templates')->orderBy('name')->get();
@@ -106,8 +109,10 @@ final class ItemController
                 }
                 $tasks = Workflow::tasks($data['tasks'] ?? null);
             }
+            Workflow::changeParent($fields);
             $id = $items->insertGetId($fields + ['created_at' => now(), 'updated_at' => now()]);
             Workflow::log($id, 'Created ' . $fields['kind'], $fields['starts_at'] ?? '');
+            Workflow::logParentChange($id, null, $fields['parent_id'] ?? null);
             Workflow::addTasks($id, $tasks);
             MaintenanceJobs::queue((clone $items)->find($id), 'assigned', null, (string) $id, 'team');
         });
@@ -128,6 +133,7 @@ final class ItemController
         return view('maint::management', [
             'databaseStatus' => MaintenanceDatabase::Ready,
             'editing' => $item,
+            'notices' => $item->kind === 'todo' ? Workflow::noticeChoices(array_filter([$item->parent_id])) : collect(),
             'technicians' => Planning::users(),
             'extras' => json_decode($item->targets ?? '[]', true),
             'kind' => $item->kind,
@@ -146,6 +152,7 @@ final class ItemController
             $item = (clone $query)->lockForUpdate()->first();
             abort_unless($item, 404);
             $fields = $this->validatedFields($request, $item->kind);
+            Workflow::changeParent($fields, $item->parent_id);
             $query->update($fields + ['updated_at' => now()]);
             $changes = [];
             foreach ($fields as $key => $value) {
@@ -160,6 +167,7 @@ final class ItemController
                 }
             }
             $after = (clone $query)->first();
+            Workflow::logParentChange($id, $item->parent_id, $after->parent_id);
             if (Planning::team($item) !== Planning::team($after)) {
                 MaintenanceJobs::queue($after, 'assigned', null, (string) now()->getTimestampMs(), 'team');
             }
@@ -190,6 +198,10 @@ final class ItemController
             unset($rules['device_id']);
         }
         $notice = ($kind ?? $request->input('kind')) === 'notice';
+        if (! $notice) {
+            $rules['parent_id'] = 'sometimes|nullable|integer|min:1';
+            $rules['priority'] = 'sometimes|required|integer|between:1,4';
+        }
         if ($notice && $kind === null && $request->filled('template_id') && ! $request->filled('ends_at')) {
             $request->validate(['template_id' => 'integer|min:1', 'starts_at' => ProgressController::WINDOW_RULES['starts_at']]);
             $minutes = DB::connection('maint')->table('maint_templates')->where('id', $request->integer('template_id'))->value('minutes');

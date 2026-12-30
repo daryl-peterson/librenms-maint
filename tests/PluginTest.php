@@ -108,7 +108,9 @@ final class PluginTest extends TestCase
         self::assertStringNotContainsString('Add to-do', $html);
         $todos = $this->renderItems('todo');
         self::assertStringContainsString('Check uplink', $todos);
-        self::assertStringNotContainsString('&lt;switch&gt;', $todos);
+        self::assertStringContainsString('&lt;switch&gt;', $todos);
+        self::assertStringNotContainsString('<switch>', $todos);
+        self::assertStringNotContainsString('&lt;switch&gt;', explode('<tbody>', $todos)[1]);
         self::assertStringNotContainsString('Post notice', $todos);
         self::assertSame(route('maint.items.todo'), $controller->complete(2)->getTargetUrl());
         self::assertSame(route('maint.items.notice'), $controller->complete(1)->getTargetUrl());
@@ -1037,6 +1039,105 @@ final class PluginTest extends TestCase
             'subject' => '{company} {event} {title}', 'body' => "{message}\n{url}",
             'start_message' => 'Public start',
         ]);
+    }
+
+    public function testPriorityUpgradePreservesExistingTodo(): void
+    {
+        $this->planSetup();
+        $db = DB::connection('maint');
+        $name = '2026_12_30_000003_add_todo_priority';
+        (require __DIR__ . "/../database/migrations/$name.php")->down();
+        $db->table('maint_migrations')->where('migration', $name)->delete();
+        $db->table('maint_items')->insert(['kind' => 'todo', 'message' => 'Existing', 'technician_id' => 11,
+            'created_at' => now(), 'updated_at' => now()]);
+        self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
+        self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
+        $task = $db->table('maint_items')->sole();
+        self::assertSame(2, $task->priority);
+        self::assertSame(11, $task->technician_id);
+    }
+
+    public function testTodoNoticeAssignmentAndReassignment(): void
+    {
+        $this->planSetup();
+        $db = DB::connection('maint');
+        foreach (['Rack swap', 'Fiber repair'] as $message) {
+            $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => $message]);
+        }
+        $task = ['kind' => 'todo', 'message' => 'Inspect', 'technician_id' => 11, 'priority' => 4];
+        $this->workflowRequest('items.store', 'POST', $task + ['parent_id' => '1']);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Inventory']);
+        $table = $this->renderItems('todo');
+        $widget = app(\DRP\Maint\TodoWidget::class)->getView(request())->render();
+        foreach ([$table, $widget] as $html) {
+            self::assertStringContainsString(route('maint.progress.show', 1), $html);
+            self::assertStringContainsString('Rack swap', $html);
+        }
+        self::assertStringNotContainsString('Fiber repair', $widget);
+        self::assertStringContainsString('id="todo-maintenance"', $table);
+        self::assertStringContainsString('data-parent="none"', $table);
+        $edit = $this->workflowRequest('items.edit', 'GET', [], 3)->render();
+        self::assertStringContainsString('value="1" selected>#1', $edit);
+        $update = fn ($id) => $this->workflowRequest('items.update', 'PATCH', ['message' => 'Inspect', 'parent_id' => $id], 3);
+        $update(2);
+        $item = $db->table('maint_items')->find(3);
+        self::assertSame(2, $item->parent_id);
+        self::assertSame(11, $item->technician_id);
+        self::assertSame(4, $item->priority);
+        self::assertSame(1, $this->workflowRequest('progress.show', 'GET', [], 2)->getData()['item']->remaining);
+        $this->workflowRequest('items.complete', 'POST', ['close_unfinished' => 1], 2);
+        $update(2);
+        self::assertStringContainsString('Fiber repair (Closed)', $this->workflowRequest('items.edit', 'GET', [], 3)->render());
+        $update(null);
+        self::assertNull($db->table('maint_items')->find(3)->parent_id);
+        foreach ([2, 3, 4, 999] as $invalid) {
+            try {
+                $update($invalid);
+                self::fail('Expected an open notice');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey('parent_id', $error->errors());
+            }
+        }
+        self::assertNull($db->table('maint_items')->find(3)->parent_id);
+    }
+
+    public function testTodoPriorities(): void
+    {
+        $this->planSetup();
+        $db = DB::connection('maint');
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Inspect rack', 'technician_id' => 11]);
+        self::assertSame(2, $db->table('maint_items')->sole()->priority);
+        $this->workflowRequest('items.update', 'PATCH', ['message' => 'Inspect rack', 'priority' => 4], 1);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Inventory', 'priority' => 1]);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Replace battery', 'priority' => 3]);
+        $html = $this->renderItems('todo');
+        self::assertStringContainsString('data-rank="4"', $html);
+        self::assertStringContainsString('name="priority"', $html);
+        $edit = $this->workflowRequest('items.edit', 'GET', [], 1)->render();
+        self::assertStringContainsString('value="4" selected>Urgent', $edit);
+        $widget = app(\DRP\Maint\TodoWidget::class)->getView(request())->render();
+        self::assertMatchesRegularExpression('/Urgent.*Inspect rack.*Avery.*High.*Replace battery.*Low.*Inventory/s', $widget);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Invalid', 'priority' => 5]);
+    }
+
+    public function testTodoTableActionsAndFilters(): void
+    {
+        $this->planSetup();
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Inspect spare', 'device_id' => 'manual:Bench switch', 'technician_id' => 11]);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Arrange pickup']);
+        $html = $this->renderItems('todo');
+        foreach (['maint-add', 'table-striped', 'todo-search', 'todo-tech', 'id="todo-1"', 'id="todo-2"', 'Bench switch', 'Unassigned'] as $text) {
+            self::assertStringContainsString($text, $html);
+        }
+        foreach (['edit', 'confirm-delete', 'complete'] as $action) {
+            self::assertStringContainsString(route('maint.items.' . $action, 1), $html);
+        }
+        self::assertStringNotContainsString('id="maint-todos"', $this->renderItems('notice'));
+        $this->workflowRequest('items.complete', 'POST', [], 1);
+        $remaining = $this->renderItems('todo');
+        self::assertStringNotContainsString('id="todo-1"', $remaining);
+        self::assertStringContainsString('id="todo-2"', $remaining);
     }
 
     public function testContactsAndManualDevices(): void

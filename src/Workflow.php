@@ -27,6 +27,51 @@ final class Workflow
         ]);
     }
 
+    public static function noticeChoices(array $linked, bool $includeOpen = true)
+    {
+        return DB::connection('maint')->table('maint_items')->where('kind', 'notice')
+            ->where(function ($query) use ($linked, $includeOpen) {
+                $query->whereIn('id', $linked);
+                if ($includeOpen) {
+                    $query->orWhereNull('completed_at');
+                }
+            })->orderByDesc('starts_at')->orderByDesc('id')
+            ->get(['id', 'message', 'completed_at'])->keyBy('id')
+            ->each(function ($notice) {
+                $notice->label = "#$notice->id · " . \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($notice->message), 80);
+                if ($notice->completed_at) {
+                    $notice->label .= ' (' . __('Closed') . ')';
+                }
+            });
+    }
+
+    // Called inside the item transaction so a notice cannot close during assignment.
+    public static function changeParent(array &$fields, ?int $previous = null): void
+    {
+        if (! array_key_exists('parent_id', $fields)) {
+            return;
+        }
+        $next = $fields['parent_id'] ? (int) $fields['parent_id'] : null;
+        $fields['parent_id'] = $next;
+        if ($next && $next !== $previous && ! DB::connection('maint')->table('maint_items')
+            ->where('kind', 'notice')->whereNull('completed_at')->where('id', $next)->lockForUpdate()->first(['id'])) {
+            throw ValidationException::withMessages(['parent_id' => __('Choose an open maintenance notice or Standalone.')]);
+        }
+    }
+
+    public static function logParentChange(int $task, ?int $previous, ?int $next): void
+    {
+        if ($previous === $next) {
+            return;
+        }
+        if ($previous) {
+            self::log($previous, 'Checklist detach', "#$task");
+        }
+        if ($next) {
+            self::log($next, 'Checklist attach', "#$task");
+        }
+    }
+
     public static function tasks(?string $text): array
     {
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text ?? '')), 'strlen'));
