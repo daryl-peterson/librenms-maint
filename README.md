@@ -12,7 +12,7 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Release notes](releases/v0.0.8.md) · Technician real names, reusable contacts without logins and unmonitored device names.
 
-**Upgrading from v0.0.7 or earlier?** Back up the plugin database. Open **Maintenance → Settings → Test Migrations** after updating. Select **Run Database Upgrade** and test again. The new migration adds a technician contact list and a field for unmonitored device names.
+**Upgrading from v0.0.7 or earlier?** Back up the LibreNMS and plugin databases. Open **Maintenance → Settings → Test Migrations** after updating. Select **Run Database Upgrade** and test again. The new migration adds a technician contact list and a field for unmonitored device names.
 
 ## Install from Packagist
 
@@ -31,8 +31,8 @@ cd /opt/librenms
 
 1. In **Plugins → Plugin Admin**, enable `maintenance-todos` if needed. Open **Plugins → Maintenance → Plugin** and verify that the plugin page loads.
 2. Open **Maintenance → Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
-3. Select **Test Migrations**. Back up the database and select **Run Database Upgrade** to create `maint_migrations`, `maint_items` and `maint_updates`. The database must already exist and the account needs permission to create tables and indexes.
-4. Open **Maintenance Notices** or **To-Dos** from the plugin navigation. Search for a device before posting a notice or adding a to-do, or leave it blank for general work. Select a linked hostname to open its device overview.
+3. Select **Test Migrations**. If the database login is missing, enter the plugin database credentials and select **Test and Save Settings**. The database must already exist. The account needs permission to create and alter tables and indexes. When migrations are pending, back up the LibreNMS and plugin databases, then select **Run Database Upgrade** to create or update the Maintenance tables, including `maint_contacts`. Run **Test Migrations** again to confirm the database is up to date.
+4. Open **Maintenance Notices** or **To-Dos**. Choose a monitored device, enter an unmonitored device name or leave **Device (optional)** blank for general work.
 
 ## Update the plugin
 
@@ -70,7 +70,7 @@ If discovery was skipped, you pulled a linked checkout, a URL changed without a 
 
 ### After updating
 
-Open **Maintenance → Settings** and select **Test Migrations**. If migrations are pending, back up the plugin database, select **Run Database Upgrade**, then test again. Open **Maintenance Notices** and **To-Dos** to verify that your items load.
+Open **Maintenance → Settings** and select **Test Migrations**. If migrations are pending, back up the LibreNMS and plugin databases, select **Run Database Upgrade**, then test again. Open **Maintenance Notices** and **To-Dos** to verify that your items load.
 
 ## Planning, assignments and notifications
 
@@ -78,7 +78,15 @@ Open **Maintenance → Settings** and select **Test Migrations**. If migrations 
 
 Open **Calendar** and select Month, Week or 30-day agenda. Choose a date, then filter by device hostname, location, technician or status. Select an event to open Progress. **Check overlap** flags shared devices with concurrent notices or overlapping schedule coverage. The private iCalendar download covers the displayed date range and active filters. It contains internal descriptions. Share the public event link with customers instead.
 
-The technician list shows real names for enabled LibreNMS users. It shows usernames when names are missing or duplicated. To include someone without an account, open “Add technician without a login” before filling out a new notice or to-do. Enter their full name and select “Add technician”. The name stays available for future assignments. Contacts marked “No login” receive no technician emails. Use **Manage checklist → Assign** for individual tasks. **My Maintenance** includes primary and supporting assignments. **My To-Dos** includes assigned checklist tasks. These views retain the existing plugin administrator permission. Assignments grant no additional access. The audit log records task completion.
+### Assign technicians
+
+**Primary technician** lists enabled LibreNMS users by real name. If a name is missing, the list shows the username. If two names match, the list includes each username in parentheses.
+
+To add someone without an account, open **Maintenance Notices** or **To-Dos**. Before entering any work details, expand **Add technician without a login**, enter **Full name** and select **Add technician**. This reloads the page and selects the saved contact.
+
+Contacts marked **No login** are available for future assignments and in the calendar technician filter. They receive no technician emails or LibreNMS access. Adding a contact creates an entry in **Audit**.
+
+Notices also support **Supporting technicians**. Use **Manage checklist → Assign** for individual tasks. **My Maintenance** includes your primary and supporting assignments. **My To-Dos** includes your assigned checklist tasks. Both views require plugin administrator access.
 
 ### Configure email and reminders
 
@@ -123,7 +131,13 @@ To reuse a native maintenance window, choose **Maintenance Notices → Import Li
 
 Enter a start date and time and a later stop date and time in the LibreNMS time zone. Overnight windows are supported. **Progress** starts with those times. Publishing a customer update saves the selected times on the notice and in the public feed. Internal edits remain private until the next customer update. To-dos have no window.
 
-For an unmonitored device, type its name in the device picker and choose the entry marked “Unmonitored”. This saves a label only. Choose a monitored device for native scheduling and alert suppression. If a device disappears or access changes, the item remains visible to plugin administrators with a “Device unavailable” label.
+### Choose a device
+
+On a notice or to-do, open **Device (optional)** to browse monitored devices or type to search. Select a monitored result to link its LibreNMS overview. If you later lose access or the device disappears, the item remains visible with the label **Device unavailable**.
+
+For equipment outside LibreNMS, type a name such as `Spare switch 3` and select the result marked **Unmonitored**. Select **Post notice** or **Add to-do**. The name is saved on that item and stays visible in **History**.
+
+An unmonitored name is a text label. It does not create a device, suppress alerts or match the calendar hostname filter. For schedule coverage, select a monitored device or add monitored targets under **Additional devices, groups and locations** on a notice.
 
 Select **Edit** beside an active notice or open to-do to change its message or device. Clear the device picker to remove the assignment. Select **Save changes** to update the existing item or **Cancel** to return without saving. Reopen a closed item from History before editing it.
 
@@ -220,7 +234,7 @@ Public windows are independent of LibreNMS alert schedules. The page does not au
 
 ## History
 
-Open **History** to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, device links where available, and creation and completion dates.
+Open **History** to review closed maintenance notices and completed to-dos, newest first. Each page shows up to 25 records with their original messages, monitored device links or unmonitored names where available, and creation and completion dates.
 
 Select **Reopen notice** or **Reopen to-do** to restore the original item and device assignment. The item leaves History and returns to its active page and dashboard widget. Closing it again records a new completion time. Reopening a notice does not change LibreNMS alert schedules.
 
@@ -228,7 +242,7 @@ Select **Reopen notice** or **Reopen to-do** to restore the original item and de
 
 In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Dos**. Both widgets require plugin administrator access. Use **Manage notices** or **Manage to-dos** to post or close items. Completed items disappear on refresh.
 
-Select a device when posting a notice. Each refresh matches the full planned window to one-time and recurring LibreNMS schedules assigned directly or through a device group or location. Expand a matching schedule to see its ID, title, alert behavior and dates. Matches reflect current assignments, including in History. The reminder remains when coverage is partial, unverified or a matching schedule runs alerts. A future schedule using Skip Alerts or Mute Alerts can cover the notice before work begins.
+Select a monitored device when posting a notice to check alert coverage. Each refresh matches the full planned window to one-time and recurring LibreNMS schedules assigned directly or through a device group or location. Expand a matching schedule to see its ID, title, alert behavior and dates. Matches reflect current assignments, including in History. The reminder remains when coverage is partial, unverified or a matching schedule runs alerts. A future schedule using Skip Alerts or Mute Alerts can cover the notice before work begins.
 
 Posting a notice does not change alert behavior. Use **Open scheduled maintenance** to assign the affected devices and set the alert behavior in LibreNMS.
 
