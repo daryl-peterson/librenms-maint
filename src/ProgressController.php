@@ -68,8 +68,6 @@ final class ProgressController
         $rules = ['audience' => 'required|in:public,internal,complete,preview,preview-complete', 'body' => 'required|string|max:2000'];
         if ($public) {
             $rules += self::WINDOW_RULES + [
-                'title' => 'required|string|max:160',
-                'area' => 'nullable|string|max:200',
                 'restoration_at' => 'nullable|date_format:Y-m-d\TH:i|after:starts_at',
                 'impact' => 'nullable|string|in:' . implode(',', array_keys(self::IMPACTS)),
                 'status' => 'required|in:' . implode(',', array_keys(self::STATES)),
@@ -89,7 +87,9 @@ final class ProgressController
             }
         }
         if ($preview) {
-            abort_unless($notice->whereNull('completed_at')->exists(), 404);
+            $item = $notice->whereNull('completed_at')->first();
+            abort_unless($item, 404);
+            $fields += self::publicDetails($item);
             $events = DB::connection('maint')->table('maint_updates')->where('item_id', $id)
                 ->where('published', true)->latest('id')->get();
             $events->prepend((object) ($fields + ['impact' => null, 'created_at' => now()->toDateTimeString(),
@@ -104,11 +104,13 @@ final class ProgressController
         }
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id, $fields, $public, $request, $complete) {
-            abort_unless($notice->whereNull('completed_at')->lockForUpdate()->first(), 404);
+            $item = $notice->whereNull('completed_at')->lockForUpdate()->first();
+            abort_unless($item, 404);
             if ($complete) {
                 Workflow::checkClose($id, $request);
             }
             if ($public) {
+                $fields += self::publicDetails($item);
                 $notice->update([
                     'starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now(),
                     'completed_at' => $fields['status'] === 'completed' ? now() : null,
@@ -139,6 +141,11 @@ final class ProgressController
         }
 
         return redirect()->route('maint.progress.show', $id);
+    }
+
+    private static function publicDetails(object $item): array
+    {
+        return ['title' => $item->title, 'service' => $item->service, 'area' => $item->area];
     }
 
     public function withdraw(int $id): RedirectResponse

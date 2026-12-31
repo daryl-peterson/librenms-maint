@@ -36,9 +36,9 @@ final class Workflow
                     $query->orWhereNull('completed_at');
                 }
             })->orderByDesc('starts_at')->orderByDesc('id')
-            ->get(['id', 'message', 'completed_at'])->keyBy('id')
+            ->get(['id', 'title', 'completed_at'])->keyBy('id')
             ->each(function ($notice) {
-                $notice->label = "#$notice->id · " . \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($notice->message), 80);
+                $notice->label = "#$notice->id · " . \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish($notice->title ?? ''), 80);
                 if ($notice->completed_at) {
                     $notice->label .= ' (' . __('Closed') . ')';
                 }

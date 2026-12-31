@@ -1,3 +1,6 @@
+@if (!$manage && $kind === 'notice')
+    <strong>{{ $item->title }}</strong>
+@endif
 @include('maint::device')
 @if ($item->technician_id)
     <p>{{ __('Assigned to') }} · {{ $technicians->get($item->technician_id, __('Unavailable')) }}</p>

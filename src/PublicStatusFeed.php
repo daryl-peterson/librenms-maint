@@ -18,6 +18,7 @@ final class PublicStatusFeed
                 $notices[] = [
                     'id' => (int) $latest->item_id,
                     'title' => $latest->title,
+                    'service' => $latest->service ?? null,
                     'area' => $latest->area ?? null,
                     'restoration_at' => self::date($latest->restoration_at ?? null),
                     'url' => route('maint.event', $latest->item_id),

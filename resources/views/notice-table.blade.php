@@ -41,7 +41,10 @@
                                     aria-controls="details-{{ $item->id }}" aria-expanded="{{ $open ? 'true' : 'false' }}">
                                 #{{ $item->id }} {{ __('Details') }} <span class="caret"></span>
                             </button>
-                            {{ \Illuminate\Support\Str::limit($item->message, 90) }}
+                            <strong>{{ $item->title }}</strong>
+                            @if ($item->service || $item->area)
+                                <div class="text-muted">{{ implode(' · ', array_filter([$item->service, $item->area])) }}</div>
+                            @endif
                             @if ($item->reminder)
                                 <div class="text-warning">{{ $item->reminder }}</div>
                             @endif

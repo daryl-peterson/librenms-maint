@@ -81,6 +81,8 @@ final class WorkflowController
             'minutes' => 'required|integer|min:1|max:525600',
             'tasks' => 'nullable|string|max:16000',
             'title' => 'nullable|string|max:160',
+            'service' => 'nullable|string|max:160',
+            'area' => 'nullable|string|max:200',
             'body' => 'nullable|string|max:2000',
             'impact' => 'nullable|in:' . implode(',', array_keys(ProgressController::IMPACTS)),
         ]);
@@ -98,7 +100,7 @@ final class WorkflowController
             }
             Workflow::tasks($data['tasks'] ?? null);
             $fields = array_intersect_key($data, array_flip(['name', 'message', 'minutes', 'tasks']));
-            $fields['draft'] = json_encode(array_intersect_key($data, array_flip(['title', 'body', 'impact'])), JSON_THROW_ON_ERROR);
+            $fields['draft'] = json_encode(array_intersect_key($data, array_flip(['title', 'service', 'area', 'body', 'impact'])), JSON_THROW_ON_ERROR);
             if ($id) {
                 $table->update($fields);
             } else {

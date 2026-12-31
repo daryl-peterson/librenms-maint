@@ -193,7 +193,7 @@ final class MaintenanceJobs
         $vars = [
             '{company}' => $brand['companyName'] ?: 'Maintenance',
             '{event}' => AutomationController::EVENTS[$delivery->event],
-            '{title}' => $customer ? $update->title : ucfirst($item->kind) . ' #' . $item->id,
+            '{title}' => $customer ? $update->title : ($item->title ?? ucfirst($item->kind) . ' #' . $item->id),
             '{message}' => $customer ? $update->body : $item->message,
             '{start}' => $window->starts_at ?? '', '{end}' => $window->ends_at ? $window->ends_at . ' ' . config('app.timezone') : '',
             '{url}' => $customer ? route('maint.event', $item->id) : ($item->kind === 'todo' ? route('maint.items.todo') : route('maint.progress.show', $item->id)),

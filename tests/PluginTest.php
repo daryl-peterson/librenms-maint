@@ -99,7 +99,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
         foreach (['notice' => '<switch>', 'todo' => 'Check uplink'] as $kind => $message) {
-            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message') + self::WINDOW));
+            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['title' => '<switch>'] + self::WINDOW));
             self::assertSame(route("maint.items." . $kind), $response->getTargetUrl());
         }
         $html = $this->renderItems('notice');
@@ -160,7 +160,7 @@ final class PluginTest extends TestCase
         DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
         $controller = new ItemController($this->plugins);
         $post = fn ($kind) => $controller->store(Request::create('/', 'POST', [
-            ...self::WINDOW, 'kind' => $kind, 'message' => 'Check fiber', 'device_id' => '17',
+            ...self::WINDOW, 'title' => 'North district', 'kind' => $kind, 'message' => 'Check fiber', 'device_id' => '17',
         ]));
         $post('notice');
         $post('todo');
@@ -277,10 +277,11 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
         foreach (['notice' => 'Fiber work', 'todo' => 'Check rack'] as $kind => $message) {
-            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + self::WINDOW));
+            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['title' => 'North district'] + self::WINDOW));
         }
         $html = $notices->getView(request())->render();
         self::assertStringContainsString(route("maint.items.notice"), $html);
+        self::assertStringContainsString('North district', $html);
         self::assertStringContainsString('Fiber work', $html);
         self::assertStringContainsString('No device could be verified', $html);
         self::assertStringNotContainsString('Check rack', $html);
@@ -309,7 +310,7 @@ final class PluginTest extends TestCase
         DB::statement('CREATE TABLE locations (id INTEGER PRIMARY KEY)');
         DB::statement('CREATE TABLE device_groups (id INTEGER PRIMARY KEY)');
         (new ItemController($this->plugins))->store(Request::create('/', 'POST', [
-            ...self::WINDOW, 'kind' => 'notice', 'message' => 'Upgrade', 'device_id' => 17,
+            ...self::WINDOW, 'title' => 'North district', 'kind' => 'notice', 'message' => 'Upgrade', 'device_id' => 17,
         ]));
         $render = function () {
             $this->app->forgetInstance(\LibreNMS\Cache\DeviceMaintenanceCache::class);
@@ -369,12 +370,77 @@ final class PluginTest extends TestCase
                 self::assertArrayHasKey('ends_at', $error->errors());
             }
         }
-        $controller->store(Request::create('/', 'POST', $input + ['starts_at' => '2026-12-27T23:00'] + self::WINDOW));
+        $controller->store(Request::create('/', 'POST', $input + ['starts_at' => '2026-12-27T23:00'] + ['title' => 'North district'] + self::WINDOW));
         $progress = new \DRP\Maint\ProgressController($this->plugins);
         self::assertStringContainsString('2026-12-27T23:00', $progress->show(1)->render());
         $progress->store($this->publication('test'), 1);
         self::assertSame('2026-12-28 10:30:00', DB::connection('maint')->table('maint_items')->value('starts_at'));
         self::assertStringNotContainsString('datetime-local', $this->renderItems('todo'));
+    }
+
+    public function testNoticeDetailsUpgradePreservesPrivateAndPublishedData(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $db = DB::connection('maint');
+        $name = '2026_12_31_000001_add_notice_details';
+        (require __DIR__ . "/../database/migrations/$name.php")->down();
+        $db->table('maint_migrations')->where('migration', $name)->delete();
+        foreach (['notice', 'notice', 'todo'] as $kind) {
+            $db->table('maint_items')->insert(['kind' => $kind, 'message' => 'Private server']);
+        }
+        foreach (['Original', 'Revised', 'Withdrawn'] as $title) {
+            $db->table('maint_updates')->insert([
+                'item_id' => 1, 'title' => $title, 'area' => 'West', 'published' => $title !== 'Withdrawn',
+                'body' => 'Work', 'status' => 'scheduled', 'created_at' => now(),
+            ]);
+        }
+        self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
+        self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
+        self::assertSame(['Revised', 'Maintenance #2', null], $db->table('maint_items')->orderBy('id')->pluck('title')->all());
+        self::assertSame('West', $db->table('maint_items')->find(1)->area);
+        self::assertSame('Private server', $db->table('maint_items')->find(2)->message);
+        self::assertSame(['Original', 'Revised', 'Withdrawn'], $db->table('maint_updates')->orderBy('id')->pluck('title')->all());
+    }
+
+    public function testNoticeDetailsArePublishedOnlyWithCustomerUpdates(): void
+    {
+        $this->planSetup();
+        $base = self::WINDOW + ['kind' => 'notice', 'message' => 'Private host'];
+        try {
+            $this->workflowRequest('items.store', 'POST', $base);
+            self::fail('A notice requires a title');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('title', $e->errors());
+        }
+        $details = ['title' => 'Server upgrade', 'service' => 'FTP <files>', 'area' => 'West'];
+        $this->workflowRequest('items.store', 'POST', $base + $details);
+        $page = $this->workflowRequest('progress.show', 'GET', [], 1)->render();
+        self::assertStringContainsString('FTP &lt;files&gt;', $page);
+        self::assertStringContainsString('Server upgrade', $this->renderItems('notice'));
+        $edit = $this->workflowRequest('items.edit', 'GET', [], 1)->render();
+        self::assertStringContainsString('value="FTP &lt;files&gt;"', $edit);
+        self::assertStringContainsString('value="Server upgrade"', $edit);
+        self::assertStringContainsString(route('maint.items.edit', 1), $page);
+        foreach (array_keys($details) as $field) {
+            self::assertStringNotContainsString('name="' . $field . '"', $page);
+        }
+        $post = self::WINDOW + ['status' => 'scheduled', 'body' => 'Planned', 'title' => 'Ignored', 'area' => 'Ignored'];
+        $preview = $this->workflowRequest('progress.store', 'POST', ['audience' => 'preview'] + $post, 1);
+        self::assertStringContainsString('FTP &lt;files&gt;', $preview->getContent());
+        $feed = fn () => $this->workflowRequest('feed')->getData(true)['notices'];
+        self::assertSame([], $feed());
+        $this->workflowRequest('progress.store', 'POST', ['audience' => 'public'] + $post, 1);
+        $published = $feed()[0];
+        self::assertSame($details, array_intersect_key($published, $details));
+        $this->workflowRequest('items.update', 'PATCH', $base + ['title' => 'Revised', 'service' => 'Web', 'area' => null], 1);
+        self::assertSame($published, $feed()[0]);
+        $this->workflowRequest('progress.store', 'POST', ['audience' => 'public', 'quick' => 1] + $post, 1);
+        $current = $feed()[0];
+        self::assertSame('Revised', $current['title']);
+        self::assertSame('Web', $current['service']);
+        self::assertNull($current['area']);
+        self::assertSame('FTP <files>', DB::connection('maint')->table('maint_updates')->find(1)->service);
+        self::assertStringNotContainsString('Private host', $this->customerPage()->getContent());
     }
 
     public function testMigrationRestoresExistingWindow(): void
@@ -400,7 +466,7 @@ final class PluginTest extends TestCase
         DB::statement('CREATE TABLE devices (device_id INTEGER PRIMARY KEY, hostname TEXT)');
         DB::table('devices')->insert(['device_id' => 17, 'hostname' => 'edge.example']);
         foreach (['notice' => '<splice>', 'todo' => 'Verify link'] as $kind => $message) {
-            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + self::WINDOW + ['device_id' => 17]));
+            $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['title' => 'North district'] + self::WINDOW + ['device_id' => 17]));
         }
         $controller->complete(2);
         self::assertStringNotContainsString('splice', $render());
@@ -503,7 +569,7 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('Save changes', $html);
             self::assertStringContainsString('Cancel', $html);
             $update = Request::create(route('maint.items.update', $id), 'PATCH', [
-                ...self::WINDOW, 'message' => "Updated $kind", 'device_id' => 18, 'kind' => 'invalid',
+                ...self::WINDOW, 'title' => 'North district', 'message' => "Updated $kind", 'device_id' => 18, 'kind' => 'invalid',
             ]);
             $this->app->instance('request', $update);
             $response = $this->app['router']->getRoutes()->match($update)->run();
@@ -512,7 +578,7 @@ final class PluginTest extends TestCase
             self::assertSame("Updated $kind", $row->message);
             self::assertSame(18, $row->device_id);
             self::assertSame('2025-01-01 00:00:00', $row->created_at);
-            $controller->update(Request::create('/', 'PATCH', [...self::WINDOW, 'message' => 'General', 'device_id' => null]), $id);
+            $controller->update(Request::create('/', 'PATCH', [...self::WINDOW, 'title' => 'North district', 'message' => 'General', 'device_id' => null]), $id);
             self::assertNull(DB::connection('maint')->table('maint_items')->find($id)->device_id);
         }
         self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
@@ -522,7 +588,7 @@ final class PluginTest extends TestCase
     {
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
-        $controller->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => 'notice', 'message' => 'Original']));
+        $controller->store(Request::create('/', 'POST', [...self::WINDOW, 'title' => 'North district', 'kind' => 'notice', 'message' => 'Original']));
         $controller->complete(1);
         try {
             $controller->update(Request::create('/', 'PATCH', ['message' => 'Changed']), 1);
@@ -549,7 +615,7 @@ final class PluginTest extends TestCase
         $controller->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Keep']));
         foreach (['notice', 'todo'] as $kind) {
             foreach ([false, true] as $closed) {
-                $controller->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => $kind, 'message' => '<review>']));
+                $controller->store(Request::create('/', 'POST', [...self::WINDOW, 'title' => 'North district', 'kind' => $kind, 'message' => '<review>']));
                 $id = (clone $table)->max('id');
                 if ($closed) {
                     $controller->complete($id);
@@ -615,7 +681,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $items = new ItemController($this->plugins);
         $progress = new \DRP\Maint\ProgressController($this->plugins);
-        $items->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => 'notice', 'message' => 'Private router name']));
+        $items->store(Request::create('/', 'POST', [...self::WINDOW, 'title' => 'North district', 'kind' => 'notice', 'message' => 'Private router name']));
         $items->store(Request::create('/', 'POST', ['kind' => 'todo', 'message' => 'Private checklist']));
         self::assertStringContainsString('Publish customer update', $progress->show(1)->render());
         $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'Staff log']), 1);
@@ -750,7 +816,7 @@ final class PluginTest extends TestCase
         $items = new ItemController($this->plugins);
         $progress = new \DRP\Maint\ProgressController($this->plugins);
         foreach (['notice', 'todo', 'notice'] as $kind) {
-            $items->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => $kind, 'message' => 'private-message']));
+            $items->store(Request::create('/', 'POST', [...self::WINDOW, 'title' => 'North district', 'kind' => $kind, 'message' => 'private-message']));
         }
         $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'private-note']), 1);
         $progress->store($this->publication('Starting soon'), 1);
@@ -827,7 +893,7 @@ final class PluginTest extends TestCase
     {
         MaintenanceDatabase::upgrade();
         $items = new ItemController($this->plugins);
-        $items->store(Request::create('/', 'POST', [...self::WINDOW, 'kind' => 'notice', 'message' => 'Private device']));
+        $items->store(Request::create('/', 'POST', [...self::WINDOW, 'title' => 'North district', 'kind' => 'notice', 'message' => 'Private device']));
         $progress = new \DRP\Maint\ProgressController($this->plugins);
         $post = $this->publication('Repairing fiber', 'working');
         $post->merge(['impact' => 'outage', 'quick' => 1, 'starts_at' => '2020-01-01T09:00', 'ends_at' => '2020-01-01T10:00']);
@@ -890,7 +956,7 @@ final class PluginTest extends TestCase
         DB::table('locations')->insert(['id' => 3, 'location' => 'Main office']);
         DB::table('device_groups')->insert(['id' => 4, 'name' => 'Routers']);
         DB::table('device_group_device')->insert(['device_group_id' => 4, 'device_id' => 19]);
-        $fields = ['kind' => 'notice', 'message' => 'Private repair', 'device_id' => 17,
+        $fields = ['kind' => 'notice', 'title' => 'Router upgrade', 'message' => 'Private repair', 'device_id' => 17,
             'targets' => ['18', 'g4', 'l3'], 'starts_at' => now('UTC')->subHour()->format('Y-m-d\TH:i'),
             'ends_at' => now('UTC')->addMinutes(12)->format('Y-m-d\TH:i')];
         $this->workflowRequest('items.store', 'POST', $fields);
@@ -996,7 +1062,7 @@ final class PluginTest extends TestCase
     public function testChecklistAndClosureGuard(): void
     {
         MaintenanceDatabase::upgrade();
-        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'Maintenance', 'tasks' => "Back up\nReboot"]);
+        $this->workflowRequest('items.store', 'POST', ['title' => 'North district'] + self::WINDOW + ['kind' => 'notice', 'message' => 'Maintenance', 'tasks' => "Back up\nReboot"]);
         $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Verify']);
         $this->workflowRequest('checklist', 'POST', ['operation' => 'attach', 'task' => 4], 1);
         $this->workflowRequest('checklist', 'POST', ['operation' => 'finish', 'task' => 2], 1);
@@ -1024,7 +1090,7 @@ final class PluginTest extends TestCase
     {
         MaintenanceDatabase::upgrade();
         $plan = ['name' => 'Fiber work', 'minutes' => 90, 'message' => 'Private splice', 'tasks' => 'Verify',
-            'title' => 'Fiber', 'body' => 'Short interruption', 'impact' => 'degraded'];
+            'title' => 'Fiber', 'service' => 'Internet', 'area' => 'Downtown', 'body' => 'Short interruption', 'impact' => 'degraded'];
         $this->workflowRequest('templates', 'POST', $plan);
         $list = $this->workflowRequest('templates')->render();
         self::assertStringContainsString('Fiber work', $list);
@@ -1043,8 +1109,11 @@ final class PluginTest extends TestCase
         self::assertStringContainsString('Short interruption', $edit);
         self::assertStringContainsString('Cancel', $edit);
         self::assertStringNotContainsString('Use template', $edit);
-        self::assertStringContainsString('Private splice', $this->workflowRequest('items.notice', 'GET', ['template' => 1])->render());
-        $this->workflowRequest('items.store', 'POST', ['starts_at' => '2098-01-01T23:30', 'kind' => 'notice', 'message' => 'Private splice', 'template_id' => 1, 'tasks' => 'Verify']);
+        $form = $this->workflowRequest('items.notice', 'GET', ['template' => 1])->render();
+        foreach (['Private splice', 'value="Fiber"', 'value="Internet"', 'value="Downtown"'] as $text) {
+            self::assertStringContainsString($text, $form);
+        }
+        $this->workflowRequest('items.store', 'POST', ['starts_at' => '2098-01-01T23:30', 'kind' => 'notice', 'title' => 'Fiber', 'message' => 'Private splice', 'template_id' => 1, 'tasks' => 'Verify']);
         self::assertSame('2098-01-02 01:00:00', DB::connection('maint')->table('maint_items')->find(1)->ends_at);
         self::assertStringContainsString('Short interruption', $this->renderItems('notice'));
         foreach (['preview', 'preview-complete'] as $mode) {
@@ -1100,7 +1169,7 @@ final class PluginTest extends TestCase
         $this->planSetup();
         $db = DB::connection('maint');
         foreach (['Rack swap', 'Fiber repair'] as $message) {
-            $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => $message]);
+            $this->workflowRequest('items.store', 'POST', ['title' => $message] + self::WINDOW + ['kind' => 'notice', 'message' => $message]);
         }
         $task = ['kind' => 'todo', 'message' => 'Inspect', 'technician_id' => 11, 'priority' => 4];
         $this->workflowRequest('items.store', 'POST', $task + ['parent_id' => '1']);
@@ -1225,9 +1294,9 @@ final class PluginTest extends TestCase
     public function testPlanningCalendarAndPersonalAssignments(): void
     {
         $this->planSetup();
-        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'Test maintenance',
+        $this->workflowRequest('items.store', 'POST', ['title' => 'Test maintenance'] + self::WINDOW + ['kind' => 'notice', 'message' => 'Test maintenance',
             'technician_id' => 11, 'supporting' => [12], 'tasks' => 'Validate routing']);
-        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'Other maintenance']);
+        $this->workflowRequest('items.store', 'POST', ['title' => 'Other maintenance'] + self::WINDOW + ['kind' => 'notice', 'message' => 'Other maintenance']);
         $this->workflowRequest('items.update', 'PATCH', ['message' => 'Validate routing', 'technician_id' => 11], 2);
         $html = $this->workflowRequest('items.notice', 'GET', ['mine' => 1])->render();
         self::assertStringContainsString('Taylor', $html);
@@ -1250,7 +1319,7 @@ final class PluginTest extends TestCase
     public function testPublicLinksAndCalendarRespectWithdrawal(): void
     {
         $this->planSetup();
-        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'message' => 'PRIVATE', 'technician_id' => 11]);
+        $this->workflowRequest('items.store', 'POST', ['title' => "Fiber, work", 'area' => 'West county'] + self::WINDOW + ['kind' => 'notice', 'message' => 'PRIVATE', 'technician_id' => 11]);
         self::assertSame(404, $this->workflowRequest('event', 'GET', [], 1)->status());
         $this->workflowRequest('progress.store', 'POST', self::WINDOW + [
             'audience' => 'public', 'status' => 'working', 'area' => 'West county', 'restoration_at' => '2026-12-28T11:00',
@@ -1286,7 +1355,7 @@ final class PluginTest extends TestCase
             $tick = fn () => \DRP\Maint\MaintenanceJobs::run($this->plugins, $send);
             $events = ['day', 'hour', 'working', 'scheduled', 'completed', 'overdue'];
             $this->saveRules(['start' => 1, 'customer' => $events, 'team' => $events]);
-            $this->workflowRequest('items.store', 'POST', self::WINDOW + [
+            $this->workflowRequest('items.store', 'POST', ['title' => 'Network'] + self::WINDOW + [
                 'kind' => 'notice', 'message' => 'SECRET', 'technician_id' => 11, 'supporting' => [12],
                 'recipients' => 'customer@example.net', 'auto_start' => 1,
             ]);
@@ -1296,6 +1365,8 @@ final class PluginTest extends TestCase
             $tick();
             $tick();
             self::assertCount(2, $messages['customer@example.net']);
+            self::assertStringContainsString('Network', $messages['customer@example.net'][0]);
+            self::assertStringContainsString('Network', $messages['avery@example.net'][0]);
             \Carbon\Carbon::setTestNow($clock->addHours(23));
             $tick();
             \Carbon\Carbon::setTestNow($clock->addDay());
@@ -1344,7 +1415,7 @@ final class PluginTest extends TestCase
     {
         $this->planSetup();
         $db = DB::connection('maint');
-        $fields = self::WINDOW + ['kind' => 'notice', 'message' => 'Internal', 'recipients' => 'customer@example.net'];
+        $fields = ['title' => 'North district'] + self::WINDOW + ['kind' => 'notice', 'message' => 'Internal', 'recipients' => 'customer@example.net'];
         $this->workflowRequest('items.store', 'POST', $fields);
         $post = self::WINDOW + ['audience' => 'public', 'title' => 'Fiber', 'status' => 'scheduled', 'body' => 'Work'];
         $this->workflowRequest('progress.store', 'POST', $post, 1);

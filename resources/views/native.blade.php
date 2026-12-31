@@ -31,7 +31,7 @@
                 <input type="hidden" name="revision" value="{{ $revision }}">
                 @if (! $linked)
                     <label for="schedule-title">{{ __('Schedule title') }}</label>
-                    <input class="form-control" type="text" name="title" id="schedule-title" maxlength="255" required value="{{ old('title', 'Maintenance #'.$item->id) }}">
+                    <input class="form-control" type="text" name="title" id="schedule-title" maxlength="255" required value="{{ old('title', $item->title ?? 'Maintenance #'.$item->id) }}">
                     <label for="behavior">{{ __('Alert behavior') }}</label>
                     <select class="form-control" name="behavior" id="behavior" required>
                         <option value="">{{ __('Choose alert behavior') }}</option>

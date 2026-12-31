@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.10
+# LibreNMS Maintenance v0.0.11
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,11 +8,11 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
-## New in v0.0.10
+## New in v0.0.11
 
-[Release notes](releases/v0.0.10.md) · Notices, To-Dos and Templates now open as tables. Select **+** to add an item or the pencil to edit it on a separate page. You can also add a technician without leaving a draft and choose notice times in 15-minute intervals.
+[Release notes](releases/v0.0.11.md) · Give each notice a title, affected service and affected area. Progress and Quick update show those details for review. Customers see changes when you publish the next update.
 
-**Upgrading from v0.0.9?** No new database migration is required. For earlier versions, follow the [update instructions](#update-the-plugin) and check for pending migrations under **More → Settings**.
+**Upgrading from v0.0.10 requires one plugin migration.** Back up the plugin database before updating. Under **More → Settings**, select **Test Migrations**, **Run Database Upgrade**, then **Test Migrations** again. The public page and feed require the migration.
 
 ## Install from Packagist
 
@@ -137,7 +137,7 @@ Notices also support **Supporting technicians**. Use **Manage checklist → Assi
 
 Automatic starts require both the global rule and the checkbox on a notice. The scheduler publishes the configured start message only during an open, published Scheduled window with matching internal dates. It never declares work completed. Enable the native end option in Settings if operators should be able to explicitly end an eligible schedule in the same action as confirming completion. Normal permissions, one-time schedule and target checks still apply.
 
-Use **Quick update** or **Progress** to enter the public affected area and estimated restoration. The estimate does not change alert suppression. Share **Customer link** after publishing. Each event has a link such as `/maintenance-status/125` and a calendar download at `/maintenance-status/125/calendar.ics`. Public links follow the feed, including withdrawal and the seven-day completion window. Downloaded calendars are snapshots. The public version 1 feed adds optional `area`, `restoration_at`, `url` and `calendar_url` fields.
+Use the notice pencil to edit the customer-visible title, affected service and area. Enter an estimated restoration time in **Quick update** or **Progress**. The estimate does not change alert suppression. Share **Customer link** after publishing. Each event has a link such as `/maintenance-status/125` and a calendar download at `/maintenance-status/125/calendar.ics`. Public links follow the feed, including withdrawal and the seven-day completion window. Downloaded calendars are snapshots. The public version 1 feed includes optional `service`, `area`, `restoration_at`, `url` and `calendar_url` fields.
 
 ## Manage notices and to-dos
 
@@ -157,7 +157,7 @@ Use the pencil to edit a task or the trash icon to review a deletion. **Complete
 
 ### Schedule and verify maintenance
 
-1. On **Notices → + (Add new notice)**, choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Choose start and stop times in 15-minute intervals. Existing times and template durations keep their exact minutes. Enter the **Internal Maintenance Description** and select **Post notice**. The notice and widget check coverage for the current members of each assignment.
+1. On **Notices → + (Add new notice)**, enter a customer-safe **Maintenance title**. Optionally specify **Affected service** and **Affected area**. Choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Choose start and stop times in 15-minute intervals. Existing times and template durations keep their exact minutes. Enter the **Internal Maintenance Description** and select **Post notice**. The notice and widget check coverage for the current members of each assignment.
 2. Expand **Details** and select **Schedule**. Review any existing or partially overlapping schedules. Choose a title and **Skip Alerts**, **Mute Alerts** or **Run Alerts**. Confirm the change to create a native one-time schedule. Review and acknowledge any conflicts before proceeding.
 3. Before the window expires, open **Schedule** again to extend the notice and native stop time together by 15, 30 or 60 minutes. An expiring suppression warning appears within 15 minutes on refresh. Use **Progress** to publish a revised customer finish time.
 4. Close the notice when the work is done. Review the linked schedule and confirm **End native maintenance now** if suppression should stop early. You can return from **History**. Closing or deleting a notice leaves the schedule in place unless you explicitly request ending it during completion.
@@ -170,7 +170,7 @@ Enter one task per line when posting a notice or expand **Manage checklist** to 
 
 ### Templates, preview and audit
 
-Open **More → Templates** and select **+ (Add new template)** or the pencil icon on an existing row. The separate form lets you save a name, duration in minutes, internal description, checklist and optional customer draft with service impact. Choose **Use template** and enter the start time to calculate the stop. Review the fields before saving. Each notice retains its own copy. Templates never publish automatically.
+Open **More → Templates** and select **+ (Add new template)** or the pencil icon on an existing row. The separate form lets you save a name, duration in minutes, internal description, checklist and optional customer draft with title, service, area and impact. Choose **Use template** and enter the start time to calculate the stop. Review the fields before saving. Each notice retains its own copy. Templates never publish automatically.
 
 Select **Preview update** or **Preview completion** in Quick update or Progress. The private preview opens in another tab with the current branding and earlier public updates. It does not save the draft, change status or update the public feed. Return to the form to publish.
 
@@ -219,7 +219,7 @@ To verify the feed, open the link in a private browser window or run the followi
 curl -i https://your-public-host.example/maintenance-status/json
 ```
 
-The version 1 response includes `generated_at`, `timezone`, `branding` (company name, optional PNG data URI and colors) and a `notices` array. Each notice has an integer `id`, `title`, `status`, `status_label`, `starts_at`, `ends_at`, nullable `completed_at` and an `updates` array. Each update contains `status`, `status_label`, `message` and `created_at`, newest first. Timestamps use ISO 8601 with a UTC offset.
+The version 1 response includes `generated_at`, `timezone`, `branding` (company name, optional PNG data URI and colors) and a `notices` array. Each notice has an integer `id`, `title`, optional `service` and `area`, `status`, `status_label`, `starts_at`, `ends_at`, nullable `completed_at` and an `updates` array. Each update contains `status`, `status_label`, `message` and `created_at`, newest first. Timestamps use ISO 8601 with a UTC offset.
 
 Read `notices[].updates[0].message` for the most recent customer update. Use the notice's top-level `status` for its current state because closing a notice can change that state after the last written update.
 
@@ -276,7 +276,7 @@ To replace a logo, upload a new file. To remove it, select **Remove saved logo**
 
 1. In **Maintenance → More → Settings**, test migrations and apply the pending upgrade for `maint_updates`. Existing notices stay private.
 2. Open **Notices → + (Add new notice)**, post an internal notice and select **Progress**. **Save internal note** adds a private timeline entry.
-3. Under **Customer update**, enter the affected service or area, planned start and expected finish in the displayed time zone, status and customer message. Select **Publish customer update**. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.
+3. Review the title, service and area at the top of **Progress**. Use **Edit notice** to change them. Under **Customer update**, check the start, adjust the expected finish if needed and enter the status and message. Select **Publish customer update**. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.
 4. Use **Details → Quick update** on the notice list or **Progress** to publish changes. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual unless automatic starts are enabled for this notice. The newest update appears first, with earlier updates available below it.
 5. To finish, write a final public message, review the impact and select **Publish and close**. This sets the status to Completed and records the actual finish. **Close without message** keeps the previous message. Completed notices remain public for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
 

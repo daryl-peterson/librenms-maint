@@ -21,8 +21,12 @@
                     <label for="tasks">{{ __('Checklist, one task per line') }}</label>
                     <textarea class="form-control" name="tasks" id="tasks" maxlength="16000" rows="4">{{ old('tasks', $editing->tasks ?? '') }}</textarea>
                     <h3 class="h5">{{ __('Optional customer draft · review before publishing') }}</h3>
-                    <label for="title">{{ __('Service or area') }}</label>
+                    <label for="title">{{ __('Maintenance title') }}</label>
                     <input class="form-control" name="title" id="title" maxlength="160" value="{{ old('title', $draft['title'] ?? '') }}">
+                    <label for="service">{{ __('Affected service') }}</label>
+                    <input class="form-control" name="service" id="service" maxlength="160" value="{{ old('service', $draft['service'] ?? '') }}">
+                    <label for="area">{{ __('Affected area') }}</label>
+                    <input class="form-control" name="area" id="area" maxlength="200" value="{{ old('area', $draft['area'] ?? '') }}">
                     <label for="impact">{{ __('Service impact') }}</label>
                     <select class="form-control" name="impact" id="impact">
                         <option value="">{{ __('Not specified') }}</option>

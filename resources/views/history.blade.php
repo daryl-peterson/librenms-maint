@@ -23,6 +23,7 @@
                                 @if ($item->kind === 'notice')
                                     @include('maint::window')
                                 @endif
+                                @if ($item->kind === 'notice')<strong>{{ $item->title }}</strong>@endif
                                 <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
                                 <small class="text-muted">
                                     {{ __('Created') }} {{ $item->created_at }} ·

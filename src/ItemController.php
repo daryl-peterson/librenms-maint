@@ -221,6 +221,9 @@ final class ItemController
         }
         if ($notice) {
             $rules += ProgressController::WINDOW_RULES + [
+                'title' => ['required', 'string', 'max:160', 'regex:/^[^\p{Cc}]+$/u'],
+                'service' => 'nullable|string|max:160',
+                'area' => 'nullable|string|max:200',
                 'targets' => 'array|max:100',
                 'targets.*' => ['string', 'distinct', 'regex:/^[gl]?[1-9][0-9]{0,9}$/'],
             ];

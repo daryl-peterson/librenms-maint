@@ -42,7 +42,7 @@
                             @php($tone = match ($entry->state) { 'overdue','delayed'=>'#b13d29', 'scheduled'=>'#2066ac', 'completed'=>'#148164', default=>'#946307' })
                             <a href="{{ $entry->url }}" style="display:block;padding:5px 8px;margin:6px 0;border-left:4px solid {{ $tone }};background:#8598ab12;overflow-wrap:anywhere">
                                 <small>{{ __($states[$entry->state]) }} · {{ substr($entry->starts_at,11,5) }} – {{ substr($entry->ends_at,11,5) }}</small><br>
-                                {{ \Illuminate\Support\Str::limit($entry->message, 100) }}
+                                {{ \Illuminate\Support\Str::limit($entry->title, 100) }}
                                 @if ($entry->overlap)<strong class="text-danger"> · {{ __('Check overlap') }}</strong>@endif
                                 <small style="display:block">{{ $teams->only($entry->team)->implode(', ') }}</small>
                             </a>

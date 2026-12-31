@@ -75,7 +75,7 @@ final class CalendarController
             }
             $row->url = route('maint.progress.show', $row->id);
             $row->key = 'internal-' . $row->id;
-            $row->title = $row->message;
+            $row->title ??= "Maintenance #$row->id";
             $export[] = $row;
             foreach ($days as $key => $_) {
                 if ($key >= substr($row->starts_at, 0, 10) && $key . ' 00:00:00' < $row->ends_at

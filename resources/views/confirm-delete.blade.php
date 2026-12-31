@@ -12,6 +12,7 @@
                     @endif
                     <h1 class="h4">{{ $item->kind === 'notice' ? __('Delete this maintenance notice?') : __('Delete this to-do?') }}</h1>
                     @include('maint::device')
+                    @if ($item->kind === 'notice')<strong>{{ $item->title }}</strong>@endif
                     <blockquote style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</blockquote>
                     <p class="text-muted">{{ __('Created') }} {{ $item->created_at }}</p>
                     <p>{{ __('This permanently deletes the item. You cannot reopen it from History.') }}</p>

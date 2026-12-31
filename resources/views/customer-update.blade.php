@@ -8,12 +8,9 @@
     <input type="hidden" name="notice_id" value="{{ $item->id }}">
     <input type="hidden" name="quick" value="{{ (int) $quick }}">
     <p class="help-block">{{ __('These fields are public. Publishing does not change LibreNMS alert schedules.') }}</p>
-    <div class="form-group">
-        <label for="service-{{ $item->id }}">{{ __('Affected service or area') }}</label>
-        <input id="service-{{ $item->id }}" name="title" class="form-control" required maxlength="160" value="{{ $value('title', $latest->title ?? $draft['title'] ?? '') }}">
-    </div>
-    <label for="area-{{ $item->id }}">{{ __('Affected area (public, optional)') }}</label>
-    <input class="form-control" name="area" id="area-{{ $item->id }}" maxlength="200" value="{{ $value('area', $latest->area ?? '') }}">
+    @if ($quick)
+        @include('maint::notice-summary')
+    @endif
     <label for="eta-{{ $item->id }}">{{ __('Estimated restoration (optional)') }} · {{ config('app.timezone') }}</label>
     <input type="datetime-local" class="form-control" name="restoration_at" id="eta-{{ $item->id }}" value="{{ $value('restoration_at', str_replace(' ', 'T', substr($latest->restoration_at ?? '', 0, 16))) }}">
     <div class="row">
@@ -21,6 +18,7 @@
             <div class="form-group col-sm-6">
                 <label for="{{ $key }}-{{ $item->id }}">{{ __($caption) }} ({{ config('app.timezone') }})</label>
                 <input type="datetime-local" class="form-control" id="{{ $key }}-{{ $item->id }}" name="{{ $key }}" required
+                    @readonly($key === 'starts_at' && $item->starts_at)
                     value="{{ $value($key, str_replace(' ', 'T', substr($item->$key ?? '', 0, 16))) }}">
             </div>
         @endforeach

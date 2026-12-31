@@ -50,6 +50,9 @@
                         @if ($kind === 'notice' && ! isset($editing))
                             <p><a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a></p>
                         @endif
+                        @if ($kind === 'notice')
+                            @include('maint::notice-fields')
+                        @endif
                         @include('maint::assign')
                         <div class="form-group">
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>

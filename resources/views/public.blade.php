@@ -77,6 +77,7 @@
                 @if ($latest->impact)
                     <p><strong>Service impact</strong> · {{ \DRP\Maint\ProgressController::IMPACTS[$latest->impact] }}</p>
                 @endif
+                @if (!empty($latest->service))<p>Affected service · {{ $latest->service }}</p>@endif
                 @if (!empty($latest->area))<p>Affected area · {{ $latest->area }}</p>@endif
                 @if (!$latest->completed_at && !empty($latest->restoration_at))<p>Estimated restoration · {{ $latest->restoration_at }}</p>@endif
                 <p class="window">Planned window · {{ \Carbon\Carbon::parse($latest->starts_at)->format('M j, Y H:i') }} – {{ \Carbon\Carbon::parse($latest->ends_at)->format('M j, Y H:i') }}</p>

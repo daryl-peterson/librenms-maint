@@ -54,6 +54,7 @@ final class ScheduleImportController
                 }
                 $id = $items->getConnection()->transaction(function () use ($items, $key, $schedule) {
                     $id = $items->insertGetId($key + [
+                        'title' => __('Scheduled maintenance'),
                         'schedule_id' => $schedule->schedule_id,
                         'message' => __('LibreNMS maintenance') . ' #' . $schedule->schedule_id . ' · ' . $schedule->title,
                         'created_at' => now(), 'updated_at' => now(),

@@ -38,6 +38,8 @@ enum MaintenanceDatabase: string
 
     private const PRIORITY = '2026_12_30_000003_add_todo_priority';
 
+    private const DETAILS = '2026_12_31_000001_add_notice_details';
+
     private const COLUMNS = [
         'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
     ];
@@ -67,7 +69,11 @@ enum MaintenanceDatabase: string
             $workflow = in_array(self::WORKFLOW, $ran, true);
             $planning = in_array(self::PLANNING, $ran, true);
             $contacts = in_array(self::CONTACTS, $ran, true);
-            if (! in_array(self::PRIORITY, $files, true)
+            $details = in_array(self::DETAILS, $ran, true);
+            if (! in_array(self::DETAILS, $files, true)
+                || ($exists && $schema->hasColumns('maint_items', ['title', 'service', 'area'])) !== $details
+                || ($schema->hasTable('maint_updates') && $schema->hasColumn('maint_updates', 'service')) !== $details
+                || ! in_array(self::PRIORITY, $files, true)
                 || ($exists && $schema->hasColumn('maint_items', 'priority')) !== in_array(self::PRIORITY, $ran, true)
                 || ! in_array(self::CONTACTS, $files, true)
                 || $schema->hasTable('maint_contacts') !== $contacts

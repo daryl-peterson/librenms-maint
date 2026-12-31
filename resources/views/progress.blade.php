@@ -7,6 +7,7 @@
         <div class="panel-body">
             <a class="pull-right" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('View public page') }} ↗</a>
             <h1 class="h4">{{ __('Maintenance progress') }}</h1>
+            @include('maint::notice-summary')
             <p><strong>{{ __('Internal notice') }}</strong> · {{ $item->message }}</p>
             @if (\DRP\Maint\ProgressController::overdue($item))
                 <div class="alert alert-warning">{{ __('Overdue · Check alert coverage and update the expected finish or publish a completion message.') }}</div>
@@ -57,7 +58,7 @@
                     <strong>{{ $update->status === 'internal' ? __('Internal') : ($update->published ? __('Public') : __('Withdrawn')) }}</strong>
                     · {{ $update->created_at }}
                     @if ($update->title)
-                        <div>{{ $update->title }} · @if ($update->impact) {{ __(\DRP\Maint\ProgressController::IMPACTS[$update->impact]) }} · @endif {{ __($states[$update->status]) }} · {{ $update->starts_at }} – {{ $update->ends_at }}</div>
+                        <div>{{ $update->title }} · @if ($update->service) {{ $update->service }} · @endif @if ($update->area) {{ $update->area }} · @endif @if ($update->impact) {{ __(\DRP\Maint\ProgressController::IMPACTS[$update->impact]) }} · @endif {{ __($states[$update->status]) }} · {{ $update->starts_at }} – {{ $update->ends_at }}</div>
                     @endif
                     <div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $update->body }}</div>
                 </div>

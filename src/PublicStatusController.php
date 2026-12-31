@@ -50,7 +50,7 @@ final class PublicStatusController
                         ->orWhere('i.completed_at', '>=', now()->subDays(7)))
                     ->when($id !== null, fn ($query) => $query->where('i.id', $id))
                     ->orderByDesc('u.id')
-                    ->get(['u.item_id', 'u.title', 'u.area', 'u.restoration_at', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
+                    ->get(['u.item_id', 'u.title', 'u.service', 'u.area', 'u.restoration_at', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
                     ->groupBy('item_id');
                 if ($id !== null && $rows->isEmpty()) {
                     return new Response('Not found', 404, $headers);
