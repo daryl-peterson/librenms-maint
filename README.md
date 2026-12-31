@@ -47,6 +47,8 @@ cd /opt/librenms
 ./lnms plugin:add daryl-peterson/librenms-maint dev-main && ./lnms route:clear
 ```
 
+If Composer reports “Nothing to install, update or remove” while Maintenance still shows an older version, see [Troubleshooting](#troubleshooting).
+
 To update **all** plugins registered through `plugin:add` instead, run the following from the LibreNMS directory. Each plugin keeps its configured version constraint.
 
 ```bash
@@ -73,6 +75,40 @@ If discovery was skipped, you pulled a linked checkout, a URL changed without a 
 ### After updating
 
 Open **Maintenance → More → Settings** and select **Test Migrations**. If migrations are pending, back up the LibreNMS and plugin databases, select **Run Database Upgrade**, then test again. Open **Notices** and **To-Dos** to verify that your items load.
+
+## Troubleshooting
+
+### Force a one-time update while keeping dev-main
+
+Use this procedure for a Packagist installation when the normal update leaves Maintenance on an older commit. For a linked checkout, follow the [symlink instructions](#symlinked-local-checkout).
+
+As the LibreNMS service account, check the installed version and confirm that both files specify `dev-main` for Maintenance.
+
+```bash
+cd /opt/librenms
+grep 'const VERSION' vendor/daryl-peterson/librenms-maint/src/PluginProvider.php
+grep 'daryl-peterson/librenms-maint' composer.json composer.plugins.json
+```
+
+The example below upgrades **v0.0.9 to v0.0.10**. For a later release, replace the full hash after `dev-main#` with the commit for the intended [GitHub tag](https://github.com/daryl-peterson/librenms-maint/tags). Reusing the example hash on a newer installation can downgrade the plugin.
+
+```bash
+FORCE=1 php scripts/composer_wrapper.php update \
+  'daryl-peterson/librenms-maint:dev-main#560462635a53c8f7ada0bb21155bcc8b9c9eb017' \
+  --no-dev --no-cache
+```
+
+After Composer succeeds, clear the caches and verify the installation.
+
+```bash
+./lnms route:clear
+./lnms view:clear
+php scripts/composer_wrapper.php show daryl-peterson/librenms-maint
+grep 'const VERSION' vendor/daryl-peterson/librenms-maint/src/PluginProvider.php
+grep 'daryl-peterson/librenms-maint' composer.json composer.plugins.json
+```
+
+For this example, the source commit should start with `5604626` and the plugin version should be `0.0.10`. The command updates the locked commit while leaving both version constraints at `dev-main`. Use the [normal update command](#packagist-installation) for future updates.
 
 ## Planning, assignments and notifications
 
