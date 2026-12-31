@@ -1,7 +1,12 @@
-<nav class="tw:flex tw:justify-between" aria-label="{{ __('Maintenance') }}">
-    <div class="tw:min-h-8 tw:p-2">
+<style>
+    .panel:has(> .panel-heading > .maint-navigation) label {
+        font-weight: 600;
+    }
+</style>
+<nav class="maint-navigation tw:flex tw:justify-between" aria-label="{{ __('Maintenance') }}">
+    <div class="tw:min-h-8 tw:p-2" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">
         <strong style="font-size:1.1em">{{ __('Maintenance') }}</strong> »
-        @foreach (['plugin.page' => 'Plugin', 'maint.items.notice' => 'Maintenance Notices', 'maint.calendar' => 'Calendar', 'maint.items.todo' => 'To-Dos', 'maint.items.history' => 'History', 'maint.templates' => 'Templates', 'maint.audit' => 'Audit', 'maint.appearance' => 'Branding', 'plugin.settings' => 'Settings'] as $name => $label)
+        @foreach (['plugin.page' => 'Plugin', 'maint.items.notice' => 'Notices', 'maint.items.todo' => 'To-Dos', 'maint.calendar' => 'Calendar', 'maint.items.history' => 'History'] as $name => $label)
             @unless ($loop->first)
                 <span aria-hidden="true"> | </span>
             @endunless
@@ -10,5 +15,26 @@
                    @if ($current === $name) aria-current="page" @endif>{{ __($label) }}</a>
             </span>
         @endforeach
+        <span aria-hidden="true"> | </span>
+        @php($more = [
+            'maint.audit' => 'Audit',
+            'maint.appearance' => 'Branding',
+            'maint.automation' => 'Notifications',
+            'plugin.settings' => 'Settings',
+            'maint.templates' => 'Templates',
+        ])
+        <div class="dropdown">
+            <button type="button" class="btn btn-link btn-sm dropdown-toggle {{ isset($more[$current]) ? 'pagemenu-selected' : '' }}" data-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
+                {{ __($more[$current] ?? 'More') }} <span class="caret"></span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-right">
+                @foreach ($more as $name => $label)
+                    <li @class(['active' => $current === $name])>
+                        <a href="{{ route($name, $name === 'plugin.settings' ? ['plugin' => \DRP\Maint\PluginProvider::NAME] : []) }}"
+                           @if ($current === $name) aria-current="page" @endif>{{ __($label) }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
     </div>
 </nav>

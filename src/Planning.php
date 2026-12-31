@@ -27,7 +27,7 @@ final class Planning
             return [$user->user_id => $counts[$name] > 1 ? "$name ($user->username)" : $name];
         });
         foreach (DB::connection('maint')->table('maint_contacts')->get() as $contact) {
-            $labels->put(self::CONTACT_BASE + $contact->id, $contact->name . ' · ' . __('No login'));
+            $labels->put(self::CONTACT_BASE + $contact->id, $contact->name . ' *');
         }
 
         return $labels->sort(SORT_NATURAL | SORT_FLAG_CASE);

@@ -1,14 +1,20 @@
 <input type="hidden" name="planning" value="1">
 <div class="form-group">
     <label for="tech">{{ __('Primary technician') }}</label>
-    <select name="technician_id" class="form-control" id="tech">
-        <option value="">{{ __('Unassigned') }}</option>
-        @foreach ($technicians as $uid => $name)
-            <option value="{{ $uid }}" @selected(old('technician_id', $editing->technician_id ?? '') == $uid)>{{ $name }}</option>
-        @endforeach
-    </select>
+    <div style="display:flex;align-items:center;gap:8px;max-width:420px">
+        <select name="technician_id" class="form-control" id="tech" style="min-width:0">
+            <option value="">{{ __('Unassigned') }}</option>
+            @foreach ($technicians as $uid => $name)
+                <option value="{{ $uid }}" @selected(old('technician_id', $editing->technician_id ?? '') == $uid)>{{ $name }}</option>
+            @endforeach
+        </select>
+        <button type="button" class="btn btn-primary" id="maint-add-tech" aria-haspopup="dialog"
+                title="{{ __('Add tech - no login') }}" aria-label="{{ __('Add tech - no login') }}">
+            <i class="fa fa-plus" aria-hidden="true"></i>
+        </button>
+    </div>
     @if ($kind === 'notice')
-        <label for="team">{{ __('Supporting technicians') }}</label>
+        <label for="team" style="display:block;margin-top:15px">{{ __('Supporting technicians') }}</label>
         <select id="team" name="supporting[]" multiple class="form-control">
             @foreach ($technicians as $uid => $name)
                 <option value="{{ $uid }}" @selected(in_array($uid, (array) old('supporting', json_decode($editing->supporting ?? '[]', true))))>{{ $name }}</option>

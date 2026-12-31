@@ -64,9 +64,14 @@ final class WorkflowController
         $db = DB::connection('maint');
         $table = $db->table('maint_templates');
         if ($request->isMethod('get')) {
-            $editing = $request->integer('edit') ? (clone $table)->find($request->integer('edit')) : null;
+            if ($request->has('edit') || $request->boolean('add')) {
+                $editing = $request->has('edit') ? $table->find($request->integer('edit')) : null;
+                abort_if($request->has('edit') && ! $editing, 404);
 
-            return view('maint::templates', ['templates' => $table->orderBy('name')->get(), 'editing' => $editing]);
+                return view('maint::template-form', compact('editing'));
+            }
+
+            return view('maint::templates', ['templates' => $table->orderBy('name')->get()]);
         }
         $id = $request->integer('id');
         $delete = $request->input('operation') === 'delete';

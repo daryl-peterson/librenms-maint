@@ -1,8 +1,6 @@
 @if (isset($errors) && $errors->any())
     <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
 @endif
-<p>{{ $hasDatabaseAuth ? __('Maintenance uses its own saved login.') : __('Using the shared PLUGIN_DB defaults.') }}
-    {{ __('Use the same database as Device Backups. Saving here changes only Maintenance.') }}</p>
 <form method="post" action="{{ route('maint.database.credentials') }}" style="margin-bottom:16px">
     @csrf
     @foreach (['database' => 'Database', 'host' => 'Database Host', 'port' => 'Database Port', 'username' => 'Database Username'] as $key => $label)

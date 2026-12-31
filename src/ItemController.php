@@ -4,6 +4,7 @@ namespace DRP\Maint;
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Models\Device;
@@ -36,7 +37,8 @@ final class ItemController
         if ($kind === 'todo' && $status === MaintenanceDatabase::Ready) {
             $data['notices'] = Workflow::noticeChoices($data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all());
         }
-        if ($kind === 'notice' && $status === MaintenanceDatabase::Ready) {
+        $adding = request()->boolean('add') || ($kind === 'notice' && request()->has('template'));
+        if ($adding && $kind === 'notice' && $status === MaintenanceDatabase::Ready) {
             $db = DB::connection('maint');
             $data['templates'] = $db->table('maint_templates')->orderBy('name')->get();
             $data['template'] = $data['templates']->firstWhere('id', request()->integer('template'));
@@ -45,7 +47,10 @@ final class ItemController
         return view('maint::management', $data + [
             'databaseStatus' => $status,
             'kind' => $kind,
-            'label' => $kind === 'notice' ? 'Maintenance notices' : 'Open to-dos',
+            'adding' => $adding,
+            'label' => $kind === 'notice'
+                ? ($adding ? 'Add maintenance notice' : 'Maintenance notices')
+                : ($adding ? 'Add new to-do' : 'Open to-dos'),
         ]);
     }
 
@@ -75,7 +80,7 @@ final class ItemController
         return DB::connection('maint')->table('maint_items');
     }
 
-    public function contact(Request $request): RedirectResponse
+    public function contact(Request $request): RedirectResponse|JsonResponse
     {
         Workflow::authorize($this->plugins);
         $data = $request->validate(['name' => 'required|string|max:150', 'kind' => 'required|in:todo,notice']);
@@ -86,9 +91,13 @@ final class ItemController
                 Workflow::log(null, 'Added technician', $name);
             }
         });
-        $id = $db->table('maint_contacts')->where('name', $name)->value('id');
+        $contact = $db->table('maint_contacts')->where('name', $name)->firstOrFail();
+        $id = Planning::CONTACT_BASE + $contact->id;
+        if ($request->expectsJson()) {
+            return response()->json(['id' => $id, 'label' => $contact->name . ' *']);
+        }
 
-        return redirect()->route('maint.items.' . $data['kind'])->withInput(['technician_id' => Planning::CONTACT_BASE + $id]);
+        return redirect()->route('maint.items.' . $data['kind'], ['add' => 1])->withInput(['technician_id' => $id]);
     }
 
     public function store(Request $request): RedirectResponse

@@ -1,11 +1,11 @@
 @extends('layouts.librenmsv1')
-@section('title', __('Notifications and automation'))
+@section('title', __('Notification & Automation Settings'))
 @section('content')
 <section class="panel panel-default" style="max-width:970px">
     <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.automation'])</div>
     <form class="panel-body" method="post" action="{{ route('maint.automation') }}">
         @csrf
-        <h1 class="h4">{{ __('Notifications and automation') }}</h1>
+        <h1 class="h4">{{ __('Notification & Automation Settings') }}</h1>
         @if (session('maint_saved'))<p class="alert alert-success">{{ __('Rules saved.') }}</p>@endif
         @if (isset($errors) && $errors->any())<p class="alert alert-danger">{{ $errors->first() }}</p>@endif
         @if ($failed)<p class="alert alert-warning">{{ __('Failed deliveries after retries') }} · {{ $failed }}</p>@endif

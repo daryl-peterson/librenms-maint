@@ -8,7 +8,18 @@
     #maint-todos th button { padding:0; font-weight:600 }
     #maint-todos .actions { white-space:nowrap }
 </style>
-<div id="maint-todos" class="panel-body" style="border-top:1px solid rgba(128,128,128,.25)">
+<div id="maint-todos" class="panel-body">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:15px;margin-bottom:15px">
+        <h1 class="h4" style="margin:0">{{ __($label) }} <span class="badge">{{ $todos->count() }}</span></h1>
+        <a class="btn btn-primary btn-sm" href="{{ route('maint.items.todo', ['add' => 1]) }}"
+           title="{{ __('Add new to-do') }}" aria-label="{{ __('Add new to-do') }}">
+            <i class="fa fa-plus" aria-hidden="true"></i>
+        </a>
+        <a href="{{ route('maint.items.todo', request()->boolean('mine') ? [] : ['mine' => 1]) }}">{{ request()->boolean('mine') ? __('Show all') : __('My To-Dos') }}</a>
+    </div>
+    @if (isset($errors) && $errors->any())
+        <div class="alert alert-danger">{{ $errors->first() }}</div>
+    @endif
     @if ($todos->isNotEmpty())
         <div class="filters">
             <label for="todo-search">{{ __('Search') }}</label>
@@ -72,7 +83,10 @@
                         <td class="actions text-right">
                             <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
                                 @csrf
-                                <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fa fa-pencil" aria-hidden="true"></i></a>
+                                <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}"
+                                   title="{{ __('Edit to-do') }}" aria-label="{{ __('Edit to-do') }}">
+                                    <i class="fa fa-pencil" aria-hidden="true"></i>
+                                </a>
                                 <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fa fa-trash" aria-hidden="true"></i></a>
                                 <button class="btn btn-success btn-xs" type="submit"><i class="fa fa-check" aria-hidden="true"></i> {{ __('Complete') }}</button>
                             </form>
