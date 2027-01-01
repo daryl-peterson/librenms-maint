@@ -9,6 +9,7 @@
 .phpunit.*
 .test-*
 .env
+/.coverage
 /vendor/
 /.idea/
 /.phpunit.cache/
