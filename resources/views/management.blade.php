@@ -36,29 +36,33 @@
                                     <option value="{{ $choice->id }}" @selected($choice->id === ($template->id ?? null))>{{ $choice->name }}</option>
                                 @endforeach
                             </select>
-                            <button class="btn btn-default">{{ __('Load') }}</button>
+                            <button class="btn btn-default" title="{{ __('Load') }}"><i class="fa fa-folder-open" aria-hidden="true"></i> {{ __('Load') }}</button>
                         </form>
                     @endif
                     @include('maint::contact-dialog')
-                    <form class="panel-body" method="post" action="{{ isset($editing) ? route('maint.items.update', $editing->id) : route('maint.items.store') }}">
+                    <form id="maint-editor" class="panel-body" method="post" action="{{ isset($editing) ? route('maint.items.update', $editing->id) : route('maint.items.store') }}">
                         @csrf
                         @isset($editing)
                             @method('PATCH')
+                            <input type="hidden" name="revision" value="{{ old('revision', $revision) }}">
                         @else
                             <input type="hidden" name="kind" value="{{ $kind }}">
                         @endisset
                         @if ($kind === 'notice' && ! isset($editing))
-                            <p><a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a></p>
+                            <p><a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}" title="{{ __('Import LibreNMS schedule') }}"><i class="fa fa-download" aria-hidden="true"></i> {{ __('Import LibreNMS schedule') }}</a></p>
                         @endif
                         @if ($kind === 'notice')
-                            @include('maint::notice-fields')
+                            @isset($copy)
+                                <p class="alert alert-info">{{ __('Copy of notice') }} #{{ $copy->id }} · {{ __('Set a new window and review the targets. Recipients, automation, linked schedules and public updates are excluded.') }}</p>
+                            @endisset
+                            @include('maint::notice-fields', ['editing' => $editing ?? $copy ?? null])
                         @endif
-                        @include('maint::assign')
+                        @include('maint::assign', ['editing' => $editing ?? $copy ?? null])
                         <div class="form-group">
                             <label for="maint-{{ $kind }}-device">{{ __('Device (optional)') }}</label>
                             <select id="maint-{{ $kind }}-device" name="device_id" class="form-control">
                                 <option></option>
-                                @php($choice = old('device_id', isset($editing->device_label) ? 'manual:'.$editing->device_label : null))
+                                @php($choice = old('device_id', isset($editing->device_label) ? 'manual:'.$editing->device_label : (isset($copy->device_label) ? 'manual:'.$copy->device_label : null)))
                                 @if (is_string($choice) && str_starts_with($choice, 'manual:'))
                                     <option value="{{ $choice }}" selected>{{ substr($choice, 7) }} ({{ __('Unmonitored') }})</option>
                                 @elseif ($keepDevice ?? false)
@@ -94,7 +98,7 @@
                             @if (isset($editing) && $editing->schedule_id)
                                 <p class="alert alert-warning">{{ __('Editing this notice does not change the linked schedule. Use Schedule to extend both windows together.') }}</p>
                             @endif
-                            <p class="help-block">{{ __('Matching LibreNMS schedules appear after saving. Publish changes to customer times through Progress.') }}</p>
+                            <p class="help-block">{{ __('Matching LibreNMS schedules appear after saving. Publishing does not change alert schedules.') }}</p>
                         @endif
                         @if ($kind === 'todo')
                             <div class="form-group">
@@ -119,14 +123,32 @@
                         @endif
                         <label for="maint-{{ $kind }}">{{ $kind === 'notice' ? __('Internal Maintenance Description (Required)') : __('To-do') }}</label>
                         <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required
-                            placeholder="{{ $kind === 'notice' ? __('Describe the planned work, affected devices or services, and any instructions for technicians.') : __('What needs doing?') }}">{{ old('message', $editing->message ?? $template->message ?? '') }}</textarea>
+                            placeholder="{{ $kind === 'notice' ? __('Describe the planned work, affected devices or services, and any instructions for technicians.') : __('What needs doing?') }}">{{ old('message', $editing->message ?? $copy->message ?? $template->message ?? '') }}</textarea>
                         @if ($kind === 'notice' && ! isset($editing))
                             <label for="new-tasks">{{ __('Checklist, one task per line (optional)') }}</label>
-                            <textarea class="form-control" name="tasks" id="new-tasks" maxlength="16000">{{ old('tasks', $template->tasks ?? '') }}</textarea>
+                            <textarea class="form-control" name="tasks" id="new-tasks" maxlength="16000">{{ old('tasks', $copyTasks ?? $template->tasks ?? '') }}</textarea>
                         @endif
-                        <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : ($kind === 'notice' ? __('Post notice') : __('Add to-do')) }}</button>
-                        <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}">{{ __('Cancel') }}</a>
+                        @if ($kind === 'notice')
+                            <fieldset style="margin-top:20px">
+                                <legend class="h4">{{ __('Customer update') }}</legend>
+                                <p class="help-block">{{ __('Use Save changes to keep this draft private. Save and Publish opens a preview for your review.') }}</p>
+                                <input type="hidden" name="customer_editor" value="1">
+                                @php($draft = json_decode($editing->draft ?? $template->draft ?? '{}', true) ?? [])
+                                @php($value = fn ($key, $default) => old($key, $default))
+                                @include('maint::customer-fields', ['editor' => true, 'fieldId' => 'editor'])
+                            </fieldset>
+                            <button type="submit" class="btn btn-default btn-sm" style="margin-top:8px" title="{{ __('Save changes') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save changes') }}</button>
+                            <button type="button" id="maint-preview" class="btn btn-primary btn-sm" style="margin-top:8px"
+                                    data-url="{{ route('maint.items.preview', $editing->id ?? []) }}" aria-haspopup="dialog">{{ __('Save and Publish') }}</button>
+                            <p id="maint-preview-error" class="text-danger" role="alert" hidden></p>
+                        @else
+                            <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : __('Add to-do') }}</button>
+                        @endif
+                        <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
                     </form>
+                    @if ($kind === 'notice')
+                        @include('maint::notice-publish')
+                    @endif
                     @push('scripts')
                         <script>
                             $(function () {
@@ -134,7 +156,16 @@
                                     $('#maint-targets').select2({
                                         width: '100%', ajax: {url: @js(route('ajax.select.devices-groups-locations')), delay: 150}
                                     });
-                                    @include('maint::notice-time')
+                                    @isset($template)
+                                        $('#starts_at').on('change', function () {
+                                            if (!this.value) return;
+                                            const stop = new Date(this.value + 'Z');
+                                            stop.setUTCMinutes(stop.getUTCMinutes() + {{ (int) $template->minutes }});
+                                            document.getElementById('ends_at').dispatchEvent(new CustomEvent('maint:set-time', {
+                                                detail: stop.toISOString().slice(0, 16)
+                                            }));
+                                        });
+                                    @endisset
 
                                 @endif
                                 init_select2('#maint-{{ $kind }}-device', 'device', {}, null, @js(__('Search devices or type a name')), {

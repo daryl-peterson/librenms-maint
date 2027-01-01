@@ -23,7 +23,7 @@ final class WorkflowController
             'task' => 'required_unless:operation,add|integer|min:1',
         ]);
         $db = DB::connection('maint');
-        $db->transaction(function () use ($db, $id, $data) {
+        $db->transaction(function () use ($db, $id, $data, $request) {
             $notice = $db->table('maint_items')->where('kind', 'notice')->whereNull('completed_at')->lockForUpdate()->find($id);
             abort_unless($notice, 404);
             $op = $data['operation'];
@@ -38,7 +38,11 @@ final class WorkflowController
             } else {
                 $task->where('parent_id', $id);
             }
-            abort_unless((clone $task)->lockForUpdate()->first(), 404);
+            $row = (clone $task)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($op !== 'attach') {
+                Workflow::checkRevision($request, $row);
+            }
             $fields = match ($op) {
                 'assign' => Planning::fields(request(), false),
                 'attach' => ['parent_id' => $id],
@@ -86,10 +90,11 @@ final class WorkflowController
             'body' => 'nullable|string|max:2000',
             'impact' => 'nullable|in:' . implode(',', array_keys(ProgressController::IMPACTS)),
         ]);
-        $db->transaction(function () use ($data, $table, $id, $delete) {
+        $db->transaction(function () use ($data, $table, $id, $delete, $request) {
             if ($id) {
                 $row = (clone $table)->where('id', $id)->lockForUpdate()->first();
                 abort_unless($row, 404);
+                Workflow::checkRevision($request, $row);
                 $table->where('id', $id);
             }
             if ($delete) {

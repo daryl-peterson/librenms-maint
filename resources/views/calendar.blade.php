@@ -25,12 +25,26 @@
                 </select>
             @endforeach
             <button class="btn btn-primary">{{ __('Apply') }}</button>
-            <a href="{{ route('maint.calendar') }}" class="btn btn-default">{{ __('Today') }}</a>
         </form>
         <p style="margin:14px 0">
-            <a href="{{ route('maint.calendar', ['date' => $shift(-1)->toDateString()] + $filters) }}">← {{ __('Previous') }}</a> ·
-            <a href="{{ route('maint.calendar', ['date' => $shift(1)->toDateString()] + $filters) }}">{{ __('Next') }} →</a> ·
-            <a href="{{ route('maint.calendar', ['ics' => 1] + $filters) }}">{{ __('Export private calendar (.ics)') }}</a>
+            <span class="btn-group" role="group" aria-label="{{ __('Calendar navigation') }}" style="margin-right:8px">
+                <a class="btn btn-default btn-sm" href="{{ route('maint.calendar', ['date' => $shift(-1)->toDateString()] + $filters) }}"
+                   title="{{ __('Previous') }}" aria-label="{{ __('Previous') }}">
+                    <i class="fa fa-chevron-left" aria-hidden="true"></i>
+                </a>
+                <a class="btn btn-default btn-sm" href="{{ route('maint.calendar', ['date' => now(config('app.timezone'))->toDateString()] + $filters) }}"
+                   title="{{ __('Today') }}" aria-label="{{ __('Today') }}">
+                    <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
+                </a>
+                <a class="btn btn-default btn-sm" href="{{ route('maint.calendar', ['date' => $shift(1)->toDateString()] + $filters) }}"
+                   title="{{ __('Next') }}" aria-label="{{ __('Next') }}">
+                    <i class="fa fa-chevron-right" aria-hidden="true"></i>
+                </a>
+            </span>
+            <a class="btn btn-default btn-sm" href="{{ route('maint.calendar', ['ics' => 1] + $filters) }}"
+               title="{{ __('Export private calendar (.ics)') }}" aria-label="{{ __('Export private calendar (.ics)') }}">
+                <i class="fa fa-download" aria-hidden="true"></i>
+            </a>
         </p>
         <div style="overflow:auto">
             <div style="{{ $mode === 'agenda' ? '' : 'display:grid;grid-template-columns:repeat(7,minmax(135px,1fr));min-width:945px' }}">

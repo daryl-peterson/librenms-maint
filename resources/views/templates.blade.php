@@ -36,14 +36,15 @@
                                        title="{{ __('Edit template') }}" aria-label="{{ __('Edit template') }}">
                                         <i class="fa fa-pencil" aria-hidden="true"></i>
                                     </a>
-                                    <a class="btn btn-primary btn-xs" href="{{ route('maint.items.notice', ['template' => $template->id]) }}">{{ __('Use template') }}</a>
+                                    <a class="btn btn-primary btn-xs" href="{{ route('maint.items.notice', ['template' => $template->id]) }}" title="{{ __('Use template') }}"><i class="fa fa-file-text-o" aria-hidden="true"></i> {{ __('Use template') }}</a>
                                     <details>
                                         <summary class="text-danger" style="cursor:pointer">{{ __('Delete template') }}</summary>
                                         <form method="post" action="{{ route('maint.templates') }}">
                                             @csrf
+                                            <input type="hidden" name="revision" value="{{ \DRP\Maint\Workflow::revision($template) }}">
                                             <input type="hidden" name="id" value="{{ $template->id }}">
                                             <label><input type="checkbox" required name="confirm" value="1"> {{ __('Confirm deletion') }}</label>
-                                            <button class="btn btn-danger btn-xs" name="operation" value="delete">{{ __('Delete') }}</button>
+                                            <button class="btn btn-danger btn-xs" name="operation" value="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
                                         </form>
                                     </details>
                                 </div>

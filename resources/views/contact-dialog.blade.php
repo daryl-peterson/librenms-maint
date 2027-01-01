@@ -8,7 +8,7 @@
         <p class="help-block">{{ __('Saves a reusable name in Maintenance only. No account or email reminders.') }}</p>
         <p class="text-danger" role="alert"></p>
         <button type="submit" class="btn btn-primary">{{ __('Add technician') }}</button>
-        <button type="button" class="btn btn-default">{{ __('Cancel') }}</button>
+        <button type="button" class="btn btn-default" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</button>
     </form>
 </dialog>
 @push('scripts')

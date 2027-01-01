@@ -37,11 +37,30 @@ final class ItemController
         if ($kind === 'todo' && $status === MaintenanceDatabase::Ready) {
             $data['notices'] = Workflow::noticeChoices($data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all());
         }
-        $adding = request()->boolean('add') || ($kind === 'notice' && request()->has('template'));
+        $duplicate = $kind === 'notice' && request()->has('duplicate');
+        $adding = $duplicate || request()->boolean('add') || ($kind === 'notice' && request()->has('template'));
+        if (!$adding && $kind === 'notice' && $status === MaintenanceDatabase::Ready) {
+            $data += NoticeList::filter($data['items']->get('notice', collect()), $data['devices'], $data['technicians']);
+        }
         if ($adding && $kind === 'notice' && $status === MaintenanceDatabase::Ready) {
             $db = DB::connection('maint');
             $data['templates'] = $db->table('maint_templates')->orderBy('name')->get();
             $data['template'] = $data['templates']->firstWhere('id', request()->integer('template'));
+            if ($duplicate) {
+                $source = $db->table('maint_items')->where('kind', 'notice')->find(request()->integer('duplicate'),
+                    ['id', 'title', 'area', 'service', 'message', 'technician_id', 'supporting', 'device_id', 'device_label', 'targets']);
+                abort_unless($source, 404);
+                $data['copy'] = $source;
+                $data['template'] = null;
+                $data['extras'] = json_decode($source->targets ?? '[]', true);
+                $data['copyTasks'] = $db->table('maint_items')->where('parent_id', $source->id)->where('kind', 'todo')
+                    ->orderBy('id')->pluck('message')->implode("\n");
+                $name = ItemDevices::visibleNames(collect([$source]))->get($source->device_id ?? '');
+                if ($name) {
+                    $data['selectedId'] = $source->device_id;
+                    $data['selectedName'] = $name;
+                }
+            }
         }
 
         return view('maint::management', $data + [
@@ -100,23 +119,54 @@ final class ItemController
         return redirect()->route('maint.items.' . $data['kind'], ['add' => 1])->withInput(['technician_id' => $id]);
     }
 
+    public function preview(Request $request, ?int $id = null): \Illuminate\Http\Response
+    {
+        $items = $this->items();
+        $item = null;
+        if ($id !== null) {
+            $item = $items->where('kind', 'notice')->whereNull('completed_at')->find($id);
+            abort_unless($item, 404);
+            Workflow::checkRevision($request, $item, MaintenanceJobs::latest($id));
+        } else {
+            $request->validate(['kind' => 'required|in:notice']);
+        }
+        $fields = $this->validatedFields($request, $item?->kind);
+        if (!$item) {
+            $this->newNoticeTasks($request, $fields);
+        }
+        $public = NoticePublication::editorFields($request, $fields);
+        $token = NoticePublication::issue($request, $item);
+        $response = NoticePublication::preview($this->plugins, $id, $public);
+        $response->headers->set('X-Maint-Preview', $token);
+
+        return $response;
+    }
+
+    private function newNoticeTasks(Request $request, array &$fields): array
+    {
+        $data = $request->validate(['template_id' => 'nullable|integer|min:1', 'tasks' => 'nullable|string|max:16000']);
+        if (! empty($data['template_id'])) {
+            $template = DB::connection('maint')->table('maint_templates')->find($data['template_id']);
+            abort_unless($template, 404);
+            $fields['draft'] ??= $template->draft;
+            if (! $request->has('tasks')) {
+                $data['tasks'] = $template->tasks;
+            }
+        }
+
+        return Workflow::tasks($data['tasks'] ?? null);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $items = $this->items();
         $fields = $this->validatedFields($request);
         $items->getConnection()->transaction(function () use ($items, $fields, $request) {
             $tasks = [];
+            $publication = null;
             if ($fields['kind'] === 'notice') {
-                $data = $request->validate(['template_id' => 'nullable|integer|min:1', 'tasks' => 'nullable|string|max:16000']);
-                if (! empty($data['template_id'])) {
-                    $template = DB::connection('maint')->table('maint_templates')->find($data['template_id']);
-                    abort_unless($template, 404);
-                    $fields['draft'] = $template->draft;
-                    if (! $request->has('tasks')) {
-                        $data['tasks'] = $template->tasks;
-                    }
-                }
-                $tasks = Workflow::tasks($data['tasks'] ?? null);
+                $tasks = $this->newNoticeTasks($request, $fields);
+                $publication = NoticePublication::confirm($request, null, $fields);
             }
             Workflow::changeParent($fields);
             $id = $items->insertGetId($fields + ['created_at' => now(), 'updated_at' => now()]);
@@ -124,9 +174,12 @@ final class ItemController
             Workflow::logParentChange($id, null, $fields['parent_id'] ?? null);
             Workflow::addTasks($id, $tasks);
             MaintenanceJobs::queue((clone $items)->find($id), 'assigned', null, (string) $id, 'team');
+            if ($publication) {
+                NoticePublication::publish($id, $publication);
+            }
         });
 
-        return redirect()->route('maint.items.' . $fields['kind']);
+        return $this->afterSave($request, $fields['kind']);
     }
 
     public function edit(Request $request, int $id): View
@@ -134,6 +187,7 @@ final class ItemController
         $item = $this->items()->where('id', $id)->whereNull('completed_at')->first();
         abort_unless($item, 404);
 
+        $latest = $item->kind === 'notice' ? MaintenanceJobs::latest($id) : null;
         $selected = $request->old('device_id', $item->device_id);
         $deviceId = filter_var($selected, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $device = $deviceId ? Device::find($deviceId) : null;
@@ -142,6 +196,8 @@ final class ItemController
         return view('maint::management', [
             'databaseStatus' => MaintenanceDatabase::Ready,
             'editing' => $item,
+            'latest' => $latest,
+            'revision' => Workflow::revision($item, $latest),
             'notices' => $item->kind === 'todo' ? Workflow::noticeChoices(array_filter([$item->parent_id])) : collect(),
             'technicians' => Planning::users(),
             'extras' => json_decode($item->targets ?? '[]', true),
@@ -160,11 +216,16 @@ final class ItemController
             $query = $items->where('id', $id)->whereNull('completed_at');
             $item = (clone $query)->lockForUpdate()->first();
             abort_unless($item, 404);
+            Workflow::checkRevision($request, $item, $item->kind === 'notice' ? MaintenanceJobs::latest($id) : null);
             $fields = $this->validatedFields($request, $item->kind);
+            $publication = $item->kind === 'notice' ? NoticePublication::confirm($request, $item, $fields) : null;
             Workflow::changeParent($fields, $item->parent_id);
             $query->update($fields + ['updated_at' => now()]);
             $changes = [];
             foreach ($fields as $key => $value) {
+                if ($key === 'draft') {
+                    continue;
+                }
                 if ($key === 'recipients') {
                     if ((string) $item->recipients !== (string) $value) {
                         $changes[] = 'customer recipients changed';
@@ -182,10 +243,26 @@ final class ItemController
             }
             Workflow::log($id, 'Edited ' . $item->kind, implode(', ', $changes));
 
+            if ($publication) {
+                NoticePublication::publish($id, $publication);
+            }
+
             return $item->kind;
         });
 
-        return redirect()->route('maint.items.' . $kind);
+        return $this->afterSave($request, $kind);
+    }
+
+    private function afterSave(Request $request, string $kind): RedirectResponse
+    {
+        $response = redirect()->route('maint.items.' . $kind);
+        if ($kind === 'notice' && $request->boolean('customer_editor')) {
+            $response->with('maint_notice_saved', $request->has('publish_token')
+                ? __('Notice saved and customer update published.')
+                : __('Notice saved. No customer update was published.'));
+        }
+
+        return $response;
     }
 
     private function validatedFields(Request $request, ?string $kind = null): array
@@ -255,6 +332,10 @@ final class ItemController
 
         if ($kind === null || $request->hasAny(['planning', 'technician_id', 'supporting', 'recipients', 'auto_start'])) {
             $fields += Planning::fields($request, $notice);
+        }
+
+        if ($notice && $request->boolean('customer_editor') && !$request->has('publish_token')) {
+            $fields['draft'] = json_encode(NoticePublication::customerFields($request, true), JSON_THROW_ON_ERROR);
         }
 
         return $fields;

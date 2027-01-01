@@ -11,7 +11,9 @@
                 @php($draft = json_decode($editing->draft ?? '{}', true))
                 <form method="post" action="{{ route('maint.templates') }}">
                     @csrf
-                    @if ($editing)<input type="hidden" name="id" value="{{ $editing->id }}">@endif
+                    @if ($editing)<input type="hidden" name="id" value="{{ $editing->id }}">
+                        <input type="hidden" name="revision" value="{{ old('revision', \DRP\Maint\Workflow::revision($editing)) }}">
+                    @endif
                     <label for="name">{{ __('Template name') }}</label>
                     <input class="form-control" name="name" id="name" required maxlength="100" value="{{ old('name', $editing->name ?? '') }}">
                     <label for="minutes">{{ __('Duration in minutes') }}</label>
@@ -36,8 +38,8 @@
                     </select>
                     <label for="body">{{ __('Customer message') }}</label>
                     <textarea class="form-control" name="body" id="body" maxlength="2000">{{ old('body', $draft['body'] ?? '') }}</textarea>
-                    <button class="btn btn-primary" style="margin-top:12px">{{ __('Save template') }}</button>
-                    <a class="btn btn-default" style="margin-top:12px" href="{{ route('maint.templates') }}">{{ __('Cancel') }}</a>
+                    <button class="btn btn-primary" style="margin-top:12px" title="{{ __('Save template') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save template') }}</button>
+                    <a class="btn btn-default" style="margin-top:12px" href="{{ route('maint.templates') }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
                 </form>
             </div>
         </div>

@@ -1,5 +1,5 @@
 @php
-    $notices = $items->get('notice', collect());
+    $notices = $matches;
 @endphp
 <div class="panel-body">
     <div style="display:flex;align-items:center;flex-wrap:wrap;gap:15px;margin-bottom:15px">
@@ -9,17 +9,21 @@
             <i class="fa fa-plus" aria-hidden="true"></i>
         </a>
         <a href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a>
-        <a href="{{ route('maint.items.notice', request()->boolean('mine') ? [] : ['mine' => 1]) }}">{{ request()->boolean('mine') ? __('Show all') : __('My Maintenance') }}</a>
+        <a href="{{ route('maint.items.notice', request()->except('mine') + (request()->boolean('mine') ? [] : ['mine' => 1])) }}">{{ request()->boolean('mine') ? __('Show all') : __('My Maintenance') }}</a>
         <a style="margin-left:auto" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('Public status page') }} ↗</a>
     </div>
+    @if (session('maint_notice_saved'))
+        <div class="alert alert-success" role="status">{{ session('maint_notice_saved') }}</div>
+    @endif
     @if (isset($errors) && $errors->any())
         <div class="alert alert-danger">{{ $errors->first() }}</div>
     @endif
+    @include('maint::notice-filters')
     <div class="table-responsive">
         <table class="table table-hover" aria-label="{{ __($label) }}">
             <thead>
                 <tr>
-                    @foreach (['Notice', 'Device', 'Start', 'Stop', 'Technician', 'Status', 'Actions'] as $heading)
+                    @foreach (['Notice', 'Device', 'Start', 'Stop', 'Technician', 'Status', 'Publication', 'Actions'] as $heading)
                         <th scope="col">{{ __($heading) }}</th>
                     @endforeach
                 </tr>
@@ -29,7 +33,7 @@
                     @php
                         $open = (string) old('notice_id') === (string) $item->id;
                         $overdue = \DRP\Maint\ProgressController::overdue($item);
-                        $state = $item->latest->status ?? 'internal';
+                        $state = $item->state;
                         $color = $overdue ? 'danger' : match ($state) {
                             'working' => 'primary', 'checking' => 'success', 'scheduled' => 'info',
                             'delayed' => 'warning', default => 'default',
@@ -60,8 +64,11 @@
                             <a class="label label-{{ $color }}" style="display:inline-block;padding:7px 10px" href="{{ route('maint.items.edit', $item->id) }}" title="{{ __('Edit notice') }}">
                                 {{ $overdue ? __('Overdue') : __(\DRP\Maint\ProgressController::LABELS[$state] ?? 'Internal') }}
                             </a>
+                        </td>
+                        <td>
+                            <span class="label label-{{ ['published' => 'success', 'internal' => 'default', 'draft' => 'warning'][$item->publication] }}">{{ __(\DRP\Maint\NoticeList::PUBLICATION[$item->publication]) }}</span>
                             @if ($item->published)
-                                <div><small>{{ __('Public') }}</small></div>
+                                <div class="text-muted"><small>{{ __('Last customer update') }}<br>{{ $item->latest->created_at }}</small></div>
                             @endif
                         </td>
                         <td class="text-nowrap">
@@ -69,11 +76,12 @@
                                title="{{ __('Edit notice') }}" aria-label="{{ __('Edit notice') }}">
                                 <i class="fa fa-pencil" aria-hidden="true"></i>
                             </a>
-                            <a class="btn btn-primary btn-xs" href="{{ route('maint.progress.show', $item->id) }}">{{ __('Progress') }}</a>
+                            @include('maint::duplicate')
+                            <a class="btn btn-primary btn-xs" href="{{ route('maint.progress.show', $item->id) }}" title="{{ __('Progress') }}" aria-label="{{ __('Progress') }}"><i class="fa fa-tasks" aria-hidden="true"></i></a>
                         </td>
                     </tr>
                     <tr>
-                        <td colspan="7" style="padding:0;border:0">
+                        <td colspan="8" style="padding:0;border:0">
                             <div id="details-{{ $item->id }}" class="collapse {{ $open ? 'in' : '' }}">
                                 <div class="panel-body">
                                     @include('maint::item-details', ['manage' => true])
@@ -82,7 +90,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-muted">{{ __('No active notices') }}</td></tr>
+                    <tr><td colspan="8" class="text-muted">{{ $items->get('notice', collect())->isEmpty() ? __('No active notices') : __('No matching notices') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

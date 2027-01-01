@@ -10,6 +10,20 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class Workflow
 {
+    public static function revision(object $row, ?object $latest = null): string
+    {
+        return hash('sha256', serialize([$row, $latest?->id]));
+    }
+
+    public static function checkRevision(Request $request, object $row, ?object $latest = null): void
+    {
+        if ($request->input('revision') !== self::revision($row, $latest)) {
+            throw ValidationException::withMessages([
+                'revision' => __('This record has changed. Copy your edits, reload the page and review the latest version before saving.'),
+            ]);
+        }
+    }
+
     public static function authorize(PluginManagerInterface $plugins): void
     {
         Gate::authorize('plugin.admin');

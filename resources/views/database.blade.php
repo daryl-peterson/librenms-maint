@@ -4,8 +4,6 @@
         <div class="alert alert-success" role="status">{{ session('maint_success') }}</div>
     @elseif (session('maint_error'))
         <div class="alert alert-warning" role="alert">{{ session('maint_error') }}</div>
-    @else
-        <p><strong>{{ __($databaseStatus->value) }}</strong></p>
     @endif
     @if ($databaseStatus === \DRP\Maint\MaintenanceDatabase::Pending)
         <p>{{ __('Back up both databases first. Upgrading applies only Maintenance migrations.') }}</p>

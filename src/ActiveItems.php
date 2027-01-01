@@ -35,6 +35,9 @@ final class ActiveItems {
         $published = $noticeIds->isEmpty() ? collect() : (clone $updates)->whereIn('id',
             $updates->whereIn('item_id', $noticeIds)->where('published', true)->groupBy('item_id')->selectRaw('MAX(id)')
         )->get()->keyBy('item_id');
+        foreach ($items->get('notice', []) as $notice) {
+            $notice->revision = Workflow::revision($notice, $published->get($notice->id));
+        }
         Workflow::attach($items->get('notice', collect()));
         NoticeSchedules::attach($items->get('notice', collect()), $devices);
         foreach ($items->get('notice', []) as $notice) {

@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.11
+# LibreNMS Maintenance v0.0.12
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,11 +8,19 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
-## New in v0.0.11
+## New in v0.0.12
 
-[Release notes](releases/v0.0.11.md) · Give each notice a title, affected service and affected area. Progress and Quick update show those details for review. Customers see changes when you publish the next update.
+[Release notes](releases/v0.0.12.md) · Use **Save and Publish** on a new or existing notice to review a branded customer preview before publishing. **Save changes** keeps the customer draft private. Calendar navigation and downloads now use icon buttons.
 
-**Upgrading from v0.0.10 requires one plugin migration.** Back up the plugin database before updating. Under **More → Settings**, select **Test Migrations**, **Run Database Upgrade**, then **Test Migrations** again. The public page and feed require the migration.
+### Managing notices
+
+- Search by text or filter by device, technician, status, publication and date range. A window matches when it overlaps the selected dates. Summary cards count the filtered notices. **In progress** includes delayed work and verification.
+- **Internal** means no customer update is published. **Draft changes** means the saved customer details differ from the last publication. **Published** means they match. The **Unpublished** count includes internal notices and draft changes. The last customer update time excludes internal notes.
+- Select **Duplicate** on Notices or History to open an unsaved copy. Review the description, affected services, device targets, technicians and checklist. Set a new window and recipients. Publication history and linked alert schedules stay with the original.
+- The browser warns before leaving a changed form. If another technician saves first, copy your edits, reload and review the newer record before retrying. This protection covers notice and to-do edits, customer updates, checklist changes to existing tasks and template edits.
+- Time selectors offer 15-minute intervals and retain exact existing minutes. Use **Today** to return to the current calendar period with your filters intact. **More → Settings** shows the installed plugin version and database status.
+
+Upgrading from v0.0.11 requires no database migration. If upgrading from v0.0.10 or earlier, follow the [database upgrade steps](#after-updating).
 
 ## Install from Packagist
 
@@ -34,7 +42,7 @@ cd /opt/librenms
 3. Select **Test Migrations**. If the database login is missing, enter the plugin database credentials and select **Test and Save Settings**. The database must already exist. The account needs permission to create and alter tables and indexes. When migrations are pending, back up the LibreNMS and plugin databases, then select **Run Database Upgrade** to create or update the Maintenance tables, including `maint_contacts` and the `maint_items.priority` field. Run **Test Migrations** again to confirm the database is up to date.
 4. Open **Notices → + (Add new notice)** or **To-Dos → + (Add new to-do)**. Choose a monitored device, enter an unmonitored device name or leave **Device (optional)** blank for general work.
 
-On **Notices**, select the status badge or the pencil icon to open the same form with the notice filled in. Use **Progress** for timeline updates. Expand **Details** for the checklist, quick updates, schedule management, closing and deletion. Open **More** for Audit, Branding, Notifications, Settings and Templates.
+On **Notices**, select the status badge or the pencil icon to open the same form with the notice filled in. Use **Save and Publish** in the editor or **Progress** for timeline updates. Expand **Details** for the checklist, quick updates, schedule management, closing and deletion. Open **More** for Audit, Branding, Notifications, Settings and Templates.
 
 ## Update the plugin
 
@@ -157,7 +165,7 @@ Use the pencil to edit a task or the trash icon to review a deletion. **Complete
 
 ### Schedule and verify maintenance
 
-1. On **Notices → + (Add new notice)**, enter a customer-safe **Maintenance title**. Optionally specify **Affected service** and **Affected area**. Choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Choose start and stop times in 15-minute intervals. Existing times and template durations keep their exact minutes. Enter the **Internal Maintenance Description** and select **Post notice**. The notice and widget check coverage for the current members of each assignment.
+1. On **Notices → + (Add new notice)**, enter a customer-safe **Maintenance title**. Optionally specify **Affected service** and **Affected area**. Choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Choose start and stop times in 15-minute intervals. Existing times and template durations keep their exact minutes. Enter the **Internal Maintenance Description** and select **Save changes**. The notice and widget check coverage for the current members of each assignment.
 2. Expand **Details** and select **Schedule**. Review any existing or partially overlapping schedules. Choose a title and **Skip Alerts**, **Mute Alerts** or **Run Alerts**. Confirm the change to create a native one-time schedule. Review and acknowledge any conflicts before proceeding.
 3. Before the window expires, open **Schedule** again to extend the notice and native stop time together by 15, 30 or 60 minutes. An expiring suppression warning appears within 15 minutes on refresh. Use **Progress** to publish a revised customer finish time.
 4. Close the notice when the work is done. Review the linked schedule and confirm **End native maintenance now** if suppression should stop early. You can return from **History**. Closing or deleting a notice leaves the schedule in place unless you explicitly request ending it during completion.
@@ -187,7 +195,7 @@ Enter a start date and time and a later stop date and time in the LibreNMS time 
 
 On a notice or to-do, open **Device (optional)** to browse monitored devices or type to search. Select a monitored result to link its LibreNMS overview. If you later lose access or the device disappears, the item remains visible with the label **Device unavailable**.
 
-For equipment outside LibreNMS, type a name such as `Spare switch 3` and select the result marked **Unmonitored**. Select **Post notice** or **Add to-do**. The name is saved on that item and stays visible in **History**.
+For equipment outside LibreNMS, type a name such as `Spare switch 3` and select the result marked **Unmonitored**. Select **Save changes** or **Add to-do**. The name is saved on that item and stays visible in **History**.
 
 An unmonitored name is a text label. It does not create a device, suppress alerts or match the calendar hostname filter. For schedule coverage, select a monitored device or add monitored targets under **Additional devices, groups and locations** on a notice.
 
@@ -274,10 +282,10 @@ To replace a logo, upload a new file. To remove it, select **Remove saved logo**
 
 ### Publish and track maintenance
 
-1. In **Maintenance → More → Settings**, test migrations and apply the pending upgrade for `maint_updates`. Existing notices stay private.
-2. Open **Notices → + (Add new notice)**, post an internal notice and select **Progress**. **Save internal note** adds a private timeline entry.
-3. Review the title, service and area at the top of **Progress**. Use **Edit notice** to change them. Under **Customer update**, check the start, adjust the expected finish if needed and enter the status and message. Select **Publish customer update**. Only the public fields and timestamps appear on the customer page. Keep internal details out of these fields.
-4. Use **Details → Quick update** on the notice list or **Progress** to publish changes. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual unless automatic starts are enabled for this notice. The newest update appears first, with earlier updates available below it.
+1. Open **Notices** and select **+** or the pencil beside an existing notice. Enter a public title and window, then fill in the internal description. Under **Customer update**, choose a status, service impact and optional restoration estimate. Enter a customer-safe message. Keep device names and staff notes out of public fields.
+2. Select **Save changes** to save privately, even without a customer message. Existing public details stay unchanged. To publish, select **Save and Publish**. Review the branded preview, including earlier public updates. Previewing alone saves nothing and sends no email.
+3. Select **Back to editing** to revise the form, or **Confirm and publish** to save and post immediately. A future **Scheduled** notice appears immediately with its planned dates. Enabled notification rules may send email. Each preview is valid once for 30 minutes. Preview again if the form or saved notice changes.
+4. Use the editor, **Details → Quick update** or **Progress** for later updates. Use **Progress → Save internal note** for a private timeline entry. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual unless automatic starts are enabled for this notice. The newest update appears first, with earlier updates available below it.
 5. To finish, write a final public message, review the impact and select **Publish and close**. This sets the status to Completed and records the actual finish. **Close without message** keeps the previous message. Completed notices remain public for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
 
 The impact selector offers **No impact**, **Degraded service**, **Intermittent connectivity**, **Outage** or **Not specified**. An open notice becomes overdue after its expected finish. Review alert coverage and update the expected finish or close the work. Customers see warnings based on published times only.

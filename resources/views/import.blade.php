@@ -19,7 +19,7 @@
                         <option value="{{ $entry->schedule_id }}" @selected($entry->is($schedule))>#{{ $entry->schedule_id }} · {{ $entry->title }} · {{ $entry->recurring ? __('Recurring') : $entry->start }}</option>
                     @endforeach
                 </select>
-                <button class="btn btn-default" style="margin-top:10px">{{ __('Review schedule') }}</button>
+                <button class="btn btn-default" style="margin-top:10px" title="{{ __('Review schedule') }}"><i class="fa fa-calendar" aria-hidden="true"></i> {{ __('Review schedule') }}</button>
             </form>
         @endif
         @if ($schedule)
@@ -40,7 +40,7 @@
                         <label for="{{ $key }}">{{ __($label) }} ({{ config('app.timezone') }})</label>
                         <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required value="{{ old($key, $window[$loop->index]->format('Y-m-d\TH:i')) }}">
                     @endforeach
-                    <button type="submit" class="btn btn-primary" style="margin-top:10px">{{ __('Import private notice') }}</button>
+                    <button type="submit" class="btn btn-primary" style="margin-top:10px" title="{{ __('Import private notice') }}"><i class="fa fa-download" aria-hidden="true"></i> {{ __('Import private notice') }}</button>
                 </form>
             @endif
         @endif

@@ -48,8 +48,10 @@ final class ProgressController
     {
         $item = $this->notice($id)->first();
         abort_unless($item, 404);
-        Workflow::attach(collect([$item]));
         $updates = DB::connection('maint')->table('maint_updates')->where('item_id', $id)->latest('id')->get();
+
+        $item->revision = Workflow::revision($item, $updates->firstWhere('published', true));
+        Workflow::attach(collect([$item]));
 
         return view('maint::progress', [
             'item' => $item, 'updates' => $updates, 'latest' => $updates->firstWhere('published', true),
@@ -65,67 +67,51 @@ final class ProgressController
         $complete = $request->input('audience') === 'complete' || $request->input('audience') === 'preview-complete';
         $preview = in_array($request->input('audience'), ['preview', 'preview-complete'], true);
         $public = $preview || $complete || $request->input('audience') === 'public';
-        $rules = ['audience' => 'required|in:public,internal,complete,preview,preview-complete', 'body' => 'required|string|max:2000'];
+        $request->validate(['audience' => 'required|in:public,internal,complete,preview,preview-complete']);
         if ($public) {
-            $rules += self::WINDOW_RULES + [
-                'restoration_at' => 'nullable|date_format:Y-m-d\TH:i|after:starts_at',
-                'impact' => 'nullable|string|in:' . implode(',', array_keys(self::IMPACTS)),
-                'status' => 'required|in:' . implode(',', array_keys(self::STATES)),
-            ];
-        }
-        $fields = $request->validate($rules);
-        unset($fields['audience']);
-        if ($public) {
+            $fields = $request->validate(self::WINDOW_RULES) + NoticePublication::customerFields($request);
             if ($complete) {
                 $fields['status'] = 'completed';
-            }
-            if (! empty($fields['restoration_at'])) {
-                $fields['restoration_at'] = str_replace('T', ' ', $fields['restoration_at']) . ':00';
             }
             foreach (['starts_at', 'ends_at'] as $date) {
                 $fields[$date] = str_replace('T', ' ', $fields[$date]) . ':00';
             }
+        } else {
+            $fields = $request->validate(['body' => 'required|string|max:2000']);
         }
         if ($preview) {
             $item = $notice->whereNull('completed_at')->first();
             abort_unless($item, 404);
-            $fields += self::publicDetails($item);
-            $events = DB::connection('maint')->table('maint_updates')->where('item_id', $id)
-                ->where('published', true)->latest('id')->get();
-            $events->prepend((object) ($fields + ['impact' => null, 'created_at' => now()->toDateTimeString(),
-                'completed_at' => $complete ? now()->toDateTimeString() : null]));
-            $section = $complete ? 'Completed' : ($fields['status'] === 'scheduled' ? 'Scheduled' : 'In progress');
-            $branding = Branding::display($this->plugins->getSettings(PluginProvider::NAME));
-            $html = view('maint::public', $branding + [
-                'preview' => true, 'groups' => collect([$section => collect([$events])]), 'states' => self::LABELS,
-            ])->render();
 
-            return new \Illuminate\Http\Response($html, 200, ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex']);
+            Workflow::checkRevision($request, $item, MaintenanceJobs::latest($id));
+
+            return NoticePublication::preview($this->plugins, $id, $fields + self::publicDetails($item));
         }
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id, $fields, $public, $request, $complete) {
             $item = $notice->whereNull('completed_at')->lockForUpdate()->first();
             abort_unless($item, 404);
+            if ($public) {
+                Workflow::checkRevision($request, $item, MaintenanceJobs::latest($id));
+            }
             if ($complete) {
                 Workflow::checkClose($id, $request);
             }
-            if ($public) {
-                $fields += self::publicDetails($item);
-                $notice->update([
-                    'starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now(),
-                    'completed_at' => $fields['status'] === 'completed' ? now() : null,
+            if (!$public) {
+                Workflow::log($id, 'Added internal note');
+                $db->table('maint_updates')->insert($fields + [
+                    'item_id' => $id, 'published' => false, 'status' => 'internal', 'created_at' => now(),
                 ]);
+
+                return;
             }
-            Workflow::log($id, $public ? ($complete ? 'Published and closed' : 'Published update') : 'Added internal note',
-                $public ? $fields['status'] . ' · ' . ($fields['impact'] ?? '') . ' · ' . $fields['ends_at'] : '');
-            $db->table('maint_updates')->insert($fields + [
-                'item_id' => $id, 'published' => $public, 'status' => 'internal', 'created_at' => now(),
+            $notice->update([
+                'draft' => null, 'starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now(),
+                'completed_at' => $complete ? now() : null,
             ]);
-            if ($public) {
-                MaintenanceJobs::published($id, $complete);
-                if ($complete) {
-                    NativeController::endOnClose($id, $request, $this->plugins);
-                }
+            NoticePublication::publish($id, $fields + self::publicDetails($item));
+            if ($complete) {
+                NativeController::endOnClose($id, $request, $this->plugins);
             }
         });
 

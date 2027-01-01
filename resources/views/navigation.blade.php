@@ -38,3 +38,15 @@
         </div>
     </div>
 </nav>
+@push('scripts')
+<script>
+$(function () {
+    const panel = document.querySelector('.maint-navigation')?.closest('.panel');
+    if (!panel) return;
+    @if ($current === 'maint.items.notice')
+        @include('maint::notice-time')
+    @endif
+    @include('maint::form-guard')
+});
+</script>
+@endpush

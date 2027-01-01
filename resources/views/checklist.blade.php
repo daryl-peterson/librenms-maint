@@ -13,6 +13,7 @@
             <form method="post" action="{{ route('maint.checklist', $item->id) }}" style="margin:8px 0;overflow-wrap:anywhere">
                 @csrf
                 <input type="hidden" name="task" value="{{ $task->id }}">
+                <input type="hidden" name="revision" value="{{ \DRP\Maint\Workflow::revision($task) }}">
                 <button class="btn btn-xs btn-default" name="operation" value="{{ $task->completed_at ? 'reopen' : 'finish' }}">{{ $task->completed_at ? __('Reopen') : __('Done') }}</button>
                 <select name="technician_id" aria-label="{{ __('Assigned technician') }}">
                     <option value="">{{ __('Unassigned') }}</option>
@@ -20,8 +21,8 @@
                         <option value="{{ $uid }}" @selected($uid == $task->technician_id)>{{ $name }}</option>
                     @endforeach
                 </select>
-                <button class="btn btn-xs btn-default" name="operation" value="assign">{{ __('Assign') }}</button>
-                <button class="btn btn-xs btn-link" name="operation" value="detach">{{ __('Detach') }}</button>
+                <button class="btn btn-xs btn-default" name="operation" value="assign" title="{{ __('Assign') }}"><i class="fa fa-user" aria-hidden="true"></i> {{ __('Assign') }}</button>
+                <button class="btn btn-xs btn-link" name="operation" value="detach" title="{{ __('Detach') }}"><i class="fa fa-unlink" aria-hidden="true"></i> {{ __('Detach') }}</button>
                 <span style="{{ $task->completed_at ? 'text-decoration:line-through' : '' }}">{{ $task->message }}</span>
             </form>
         @endforeach
@@ -29,7 +30,7 @@
             @csrf
             <label for="tasks-{{ $item->id }}">{{ __('New tasks, one per line') }}</label>
             <textarea class="form-control" id="tasks-{{ $item->id }}" name="tasks" maxlength="16000" required></textarea>
-            <button class="btn btn-default btn-sm" name="operation" value="add">{{ __('Add tasks') }}</button>
+            <button class="btn btn-default btn-sm" name="operation" value="add" title="{{ __('Add tasks') }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ __('Add tasks') }}</button>
         </form>
         @if (isset($availableTasks) && $availableTasks->isNotEmpty())
             <form method="post" action="{{ route('maint.checklist', $item->id) }}">

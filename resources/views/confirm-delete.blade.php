@@ -23,7 +23,7 @@
                         @csrf
                         @method('DELETE')
                         <input type="hidden" name="revision" value="{{ $revision }}">
-                        <a class="btn btn-default" href="{{ route($current) }}">{{ __('Cancel') }}</a>
+                        <a class="btn btn-default" href="{{ route($current) }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
                         <button class="btn btn-danger" type="submit" name="confirm" value="yes">{{ __('Delete permanently') }}</button>
                     </form>
                 </div>

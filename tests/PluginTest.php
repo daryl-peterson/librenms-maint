@@ -114,7 +114,7 @@ final class PluginTest extends TestCase
         self::assertStringContainsString('&lt;switch&gt;', $add);
         self::assertStringNotContainsString('<switch>', $add);
         $this->workflowRequest('items.todo');
-        self::assertStringNotContainsString('Post notice', $todos);
+        self::assertStringNotContainsString('Save and Publish', $todos);
         self::assertSame(route('maint.items.todo'), $controller->complete(2)->getTargetUrl());
         self::assertSame(route('maint.items.notice'), $controller->complete(1)->getTargetUrl());
         self::assertStringContainsString('No open to-dos', $this->renderItems('todo'));
@@ -129,11 +129,11 @@ final class PluginTest extends TestCase
         self::assertMatchesRegularExpression('/>Plugin<.*>Notices<.*>To-Dos<.*>Calendar<.*>History<.*>Audit<.*>Branding<.*>Notifications<.*>Settings<.*>Templates</s', $page);
         self::assertStringContainsString('More', $page);
         $add = $this->workflowRequest('items.notice', 'GET', ['add' => 1])->render();
-        self::assertStringContainsString('Post notice', $add);
+        self::assertStringContainsString('Save and Publish', $add);
         self::assertStringContainsString('Internal Maintenance Description (Required)', $add);
         self::assertStringContainsString('placeholder="Describe the planned work', $add);
         self::assertStringContainsString('Cancel', $add);
-        self::assertStringNotContainsString('Post notice', $this->workflowRequest('items.notice')->render());
+        self::assertStringNotContainsString('Save and Publish', $this->workflowRequest('items.notice')->render());
         foreach (['notice' => 'Add new notice', 'todo' => 'Add new to-do'] as $kind => $button) {
             $url = route('maint.items.' . $kind);
             self::assertStringContainsString($url, $page);
@@ -253,9 +253,11 @@ final class PluginTest extends TestCase
         $settings = (new PluginSettings)->handle();
         $page = $this->renderPage();
         $settingsHtml = view($settings['content_view'], $settings['settings'])->render();
+        self::assertStringContainsString('v' . PluginProvider::VERSION, $settingsHtml);
+        self::assertStringContainsString('v' . PluginProvider::VERSION, $page);
+        self::assertStringContainsString(MaintenanceDatabase::status()->value, $settingsHtml);
         foreach ([
             'Daryl Peterson',
-            'v' . PluginProvider::VERSION,
             'https://github.com/daryl-peterson/librenms-maint',
             'https://github.com/sponsors/daryl-peterson',
             'https://buymeacoffee.com/daryl.peterson',
@@ -376,6 +378,124 @@ final class PluginTest extends TestCase
         $progress->store($this->publication('test'), 1);
         self::assertSame('2026-12-28 10:30:00', DB::connection('maint')->table('maint_items')->value('starts_at'));
         self::assertStringNotContainsString('datetime-local', $this->renderItems('todo'));
+    }
+
+    public function testNoticeEditorPreviewAndPublication(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $db = DB::connection('maint');
+        $index = $this->renderItems('notice');
+        self::assertStringNotContainsString('Save and Publish', $index);
+        self::assertStringContainsString(route('maint.items.notice', ['add' => 1]), $index);
+        $create = $this->workflowRequest('items.notice', 'GET', ['add' => 1])->render();
+        self::assertStringContainsString('Save and Publish', $create);
+        self::assertStringContainsString('Confirm and publish', $create);
+        self::assertSame(1, substr_count($create, 'name="starts_at"'));
+        $form = self::WINDOW + ['kind' => 'notice', 'message' => 'PRIVATE staff note', 'tasks' => 'PRIVATE checklist',
+            'customer_editor' => 1, 'service' => 'Fiber network', 'title' => 'Fiber access', 'body' => 'Planned interruption', 'area' => 'West',
+            'impact' => 'degraded', 'status' => 'scheduled', 'restoration_at' => null];
+        $preview = $this->workflowRequest('items.preview', 'POST', $form);
+        self::assertStringContainsString('Planned interruption', $preview->getContent());
+        self::assertStringContainsString('Scheduled', $preview->getContent());
+        self::assertStringNotContainsString('PRIVATE', $preview->getContent());
+        self::assertSame(0, $db->table('maint_items')->count());
+        self::assertSame(0, $db->table('maint_updates')->count());
+        self::assertSame(0, $db->table('maint_deliveries')->count());
+        $this->workflowRequest('items.store', 'POST', $form + ['publish_token' => $preview->headers->get('X-Maint-Preview')]);
+        self::assertSame(2, $db->table('maint_items')->count());
+        $page = $this->customerPage()->getContent();
+        self::assertStringContainsString('Planned interruption', $page);
+        self::assertStringNotContainsString('PRIVATE', $page);
+        $index = $this->renderItems('notice');
+        self::assertStringNotContainsString('Save and Publish', $index);
+        self::assertStringContainsString(route('maint.items.edit', 1), $index);
+        $edit = $this->workflowRequest('items.edit', 'GET', [], 1)->render();
+        self::assertStringContainsString('Planned interruption', $edit);
+        self::assertStringContainsString(route('maint.items.preview', 1), $edit);
+        $form['body'] = 'New planned interruption';
+        unset($form['tasks']);
+        $this->workflowRequest('items.update', 'PATCH', $form, 1);
+        self::assertStringNotContainsString('New planned interruption', $this->customerPage()->getContent());
+        self::assertStringContainsString('New planned interruption', $this->workflowRequest('items.edit', 'GET', [], 1)->render());
+        $preview = $this->workflowRequest('items.preview', 'POST', $form, 1);
+        self::assertStringContainsString('Earlier updates', $preview->getContent());
+        $this->workflowRequest('items.update', 'PATCH', $form + ['publish_token' => $preview->headers->get('X-Maint-Preview')], 1);
+        self::assertStringContainsString('New planned interruption', $this->customerPage()->getContent());
+        self::assertSame(2, $db->table('maint_updates')->where('published', true)->count());
+    }
+
+    public function testNoticeEditorRejectsChangedAndReusedPreviews(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $db = DB::connection('maint');
+        $form = self::WINDOW + ['kind' => 'notice', 'message' => 'Private text', 'title' => 'Network',
+            'body' => 'Brief outage', 'status' => 'scheduled'];
+        $this->workflowRequest('items.store', 'POST', $form);
+        $preview = $this->workflowRequest('items.preview', 'POST', $form, 1);
+        $form['publish_token'] = $preview->headers->get('X-Maint-Preview');
+        foreach ([['body' => 'Changed'], []] as $change) {
+            try {
+                $this->workflowRequest('items.update', 'PATCH', $change + $form, 1);
+                self::fail('The update had no valid preview');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey('publish_token', $error->errors());
+            }
+        }
+        self::assertSame(0, $db->table('maint_updates')->count());
+    }
+
+    public function testEditorPreviewExpiresAndRejectsStaleOrReplayedRequests(): void
+    {
+        $this->planSetup();
+        $db = DB::connection('maint');
+        $this->saveRules(['customer' => ['scheduled']]);
+        $form = self::WINDOW + ['kind' => 'notice', 'message' => 'Private', 'title' => 'Upgrade',
+            'customer_editor' => 1, 'status' => 'scheduled', 'body' => 'Brief outage', 'recipients' => 'customer@example.net'];
+        $preview = fn ($id = null) => $this->workflowRequest('items.preview', 'POST', $form, $id)->headers->get('X-Maint-Preview');
+        $reject = function ($token, $id = null) use ($form) {
+            try {
+                $this->workflowRequest($id ? 'items.update' : 'items.store', $id ? 'PATCH' : 'POST',
+                    $form + ['publish_token' => $token], $id);
+                self::fail('Invalid preview accepted');
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey('publish_token', $error->errors());
+            }
+        };
+        $token = $preview();
+        self::assertSame(0, $db->table('maint_deliveries')->count());
+        try {
+            \Carbon\Carbon::setTestNow(now()->addMinutes(31));
+            $reject($token);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+        $token = $preview();
+        $this->workflowRequest('items.store', 'POST', $form + ['publish_token' => $token]);
+        $reject($token);
+        self::assertSame(1, $db->table('maint_items')->count());
+        self::assertSame(1, $db->table('maint_deliveries')->count());
+        $token = $preview(1);
+        $db->table('maint_items')->where('id', 1)->update(['title' => 'Concurrent edit']);
+        $reject($token, 1);
+        self::assertSame('Concurrent edit', $db->table('maint_items')->value('title'));
+        self::assertSame(1, $db->table('maint_updates')->count());
+    }
+
+    public function testPrivateEditorDraftPreservesExactMinutesAndNeedsMessageToPublish(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $form = ['kind' => 'notice', 'title' => 'Maintenance', 'message' => 'Private notes',
+            'starts_at' => '2026-12-31T01:00', 'ends_at' => '2026-12-31T02:17',
+            'customer_editor' => 1, 'body' => null, 'status' => 'scheduled'];
+        $this->workflowRequest('items.store', 'POST', $form);
+        foreach (['items.edit', 'progress.show'] as $route) {
+            $html = $this->workflowRequest($route, 'GET', [], 1)->render();
+            self::assertStringContainsString('value="2026-12-31T02:17"', $html);
+            self::assertSame(1, substr_count($html, 'name="ends_at"'));
+        }
+        self::assertSame(0, DB::connection('maint')->table('maint_updates')->count());
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->workflowRequest('items.preview', 'POST', $form, 1);
     }
 
     public function testNoticeDetailsUpgradePreservesPrivateAndPublishedData(): void
@@ -560,7 +680,7 @@ final class PluginTest extends TestCase
                 self::assertStringContainsString('<th scope="col">Status</th>', $list);
                 self::assertStringContainsString('href="' . $url . '" title="Edit notice"', $list);
                 self::assertStringContainsString('aria-controls="details-' . $id . '"', $list);
-                self::assertStringNotContainsString('Post notice', $list);
+                self::assertStringNotContainsString('Save and Publish', $list);
             }
             $html = $this->app['router']->getRoutes()->match(Request::create($url))->run()->render();
             self::assertSame($kind === 'notice', str_contains($html, 'Internal Maintenance Description (Required)'));
@@ -569,6 +689,7 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('Save changes', $html);
             self::assertStringContainsString('Cancel', $html);
             $update = Request::create(route('maint.items.update', $id), 'PATCH', [
+                'revision' => $this->revision($id),
                 ...self::WINDOW, 'title' => 'North district', 'message' => "Updated $kind", 'device_id' => 18, 'kind' => 'invalid',
             ]);
             $this->app->instance('request', $update);
@@ -578,7 +699,7 @@ final class PluginTest extends TestCase
             self::assertSame("Updated $kind", $row->message);
             self::assertSame(18, $row->device_id);
             self::assertSame('2025-01-01 00:00:00', $row->created_at);
-            $controller->update(Request::create('/', 'PATCH', [...self::WINDOW, 'title' => 'North district', 'message' => 'General', 'device_id' => null]), $id);
+            $controller->update(Request::create('/', 'PATCH', ['revision' => $this->revision($id), ...self::WINDOW, 'title' => 'North district', 'message' => 'General', 'device_id' => null]), $id);
             self::assertNull(DB::connection('maint')->table('maint_items')->find($id)->device_id);
         }
         self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
@@ -627,7 +748,7 @@ final class PluginTest extends TestCase
                 $html = $view->render();
                 $back = route('maint.items.' . ($closed ? 'history' : $kind));
                 self::assertStringContainsString('&lt;review&gt;', $html);
-                self::assertStringContainsString('href="' . $back . '">Cancel', $html);
+                self::assertStringContainsString('href="' . $back . '" title="Cancel"', $html);
                 self::assertStringContainsString('Delete permanently', $html);
                 self::assertSame(2, $table->count());
                 $request = Request::create(route('maint.items.destroy', $id), 'DELETE', [
@@ -653,7 +774,7 @@ final class PluginTest extends TestCase
         } catch (\Illuminate\Validation\ValidationException $error) {
             self::assertArrayHasKey('confirm', $error->errors());
         }
-        $controller->update(Request::create('/', 'PATCH', ['message' => 'Changed']), 1);
+        $controller->update(Request::create('/', 'PATCH', ['revision' => $this->revision(1), 'message' => 'Changed']), 1);
         $response = $controller->destroy(Request::create('/', 'DELETE', $fields + ['confirm' => 'yes']), 1);
         self::assertSame(route('maint.items.confirm-delete', 1), $response->getTargetUrl());
         self::assertStringContainsString('Changed', $controller->confirmDelete(1)->render());
@@ -667,9 +788,11 @@ final class PluginTest extends TestCase
         return (new \DRP\Maint\PublicStatusController())($this->plugins);
     }
 
-    private function publication(string $body, string $status = 'scheduled'): Request
+    private function publication(string $body, string $status = 'scheduled', int $id = 1): Request
     {
         return Request::create('/', 'POST', [
+            'revision' => $this->allowed && MaintenanceDatabase::status() === MaintenanceDatabase::Ready
+                && DB::connection('maint')->table('maint_items')->find($id) ? $this->revision($id) : '',
             'audience' => 'public', 'title' => 'North district', 'body' => $body,
             'status' => $status, 'starts_at' => '2026-12-28T10:30', 'ends_at' => '2026-12-28T11:30',
         ]);
@@ -821,7 +944,7 @@ final class PluginTest extends TestCase
         $progress->store(Request::create('/', 'POST', ['audience' => 'internal', 'body' => 'private-note']), 1);
         $progress->store($this->publication('Starting soon'), 1);
         $progress->store($this->publication('Work started', 'working'), 1);
-        $progress->store($this->publication('Tomorrow'), 3);
+        $progress->store($this->publication('Tomorrow', 'scheduled', 3), 3);
         $this->allowed = false;
         $response = $feed();
         self::assertSame(200, $response->status());
@@ -912,7 +1035,7 @@ final class PluginTest extends TestCase
         }
         self::assertNull(DB::connection('maint')->table('maint_items')->value('completed_at'));
         self::assertStringNotContainsString('Do not publish', $this->customerPage()->getContent());
-        $post->merge(['audience' => 'complete', 'impact' => 'none', 'body' => 'Service restored']);
+        $post->merge(['revision' => $this->revision(1), 'audience' => 'complete', 'impact' => 'none', 'body' => 'Service restored']);
         $progress->store($post, 1);
         $page = $this->customerPage()->getContent();
         self::assertStringNotContainsString('Overdue', $page);
@@ -927,8 +1050,25 @@ final class PluginTest extends TestCase
         self::assertStringContainsString('Service restored', $progress->show(1)->render());
     }
 
+    private function revision(int $id): string
+    {
+        $row = DB::connection('maint')->table('maint_items')->find($id);
+
+        return \DRP\Maint\Workflow::revision($row, \DRP\Maint\MaintenanceJobs::latest($id));
+    }
+
     private function workflowRequest(string $route, string $method = 'GET', array $data = [], ?int $id = null)
     {
+        if ($id && in_array($route, ['items.preview', 'items.update', 'progress.store'], true)
+            && $method !== 'GET' && !isset($data['revision'])) {
+            $data['revision'] = $this->revision($id);
+        }
+        if ($route === 'checklist' && isset($data['task']) && !isset($data['revision'])) {
+            $data['revision'] = $this->revision($data['task']);
+        }
+        if ($route === 'templates' && $method === 'POST' && isset($data['id']) && !isset($data['revision'])) {
+            $data['revision'] = \DRP\Maint\Workflow::revision(DB::connection('maint')->table('maint_templates')->find($data['id']));
+        }
         if ($route === 'native' && $method === 'POST' && ! isset($data['revision'])) {
             $data['revision'] = $this->workflowRequest('native', 'GET', [], $id)->getData()['revision'];
         }
@@ -1291,6 +1431,44 @@ final class PluginTest extends TestCase
         self::assertSame('123', $db->table('maint_items')->sole()->device_label);
     }
 
+    public function testNoticeFiltersCopiesAndStaleChanges(): void
+    {
+        $this->planSetup();
+        $form = ['kind' => 'notice', 'title' => 'Fiber swap', 'message' => 'Private work',
+            'starts_at' => '2099-02-01T23:00', 'ends_at' => '2099-02-02T01:00',
+            'device_id' => 'manual:Edge box', 'technician_id' => 11, 'supporting' => [12],
+            'service' => 'FTP', 'area' => 'West', 'recipients' => 'secret@example.net'];
+        $this->workflowRequest('items.store', 'POST', $form + ['tasks' => "Check fiber\nCheck traffic"]);
+        $filters = ['search' => 'fiber', 'device' => 'edge', 'technician' => '12', 'status' => 'scheduled',
+            'from' => '2099-02-02', 'until' => '2099-02-02', 'publication' => 'internal'];
+        $list = fn (array $query) => $this->workflowRequest('items.notice', 'GET', $query)->getData();
+        self::assertSame(1, $list($filters)['counts']['unpublished']);
+        foreach (['from' => '2099-02-03', 'until' => '2099-01-31', 'status' => 'overdue',
+            'search' => 'missing', 'technician' => 'none', 'device' => 'router', 'publication' => 'published'] as $key => $value) {
+            self::assertCount(0, $list([$key => $value] + $filters)['matches']);
+        }
+        $revision = $this->revision(1);
+        $this->workflowRequest('progress.store', 'POST', ['audience' => 'public', 'status' => 'scheduled',
+            'body' => 'Unique original customer announcement'] + $form, 1);
+        self::assertCount(1, $list(['publication' => 'published'])['matches']);
+        $copy = $this->workflowRequest('items.notice', 'GET', ['duplicate' => '1'])->render();
+        foreach (['Fiber swap', 'Check traffic', 'Edge box', 'Private work'] as $text) {
+            self::assertStringContainsString($text, $copy);
+        }
+        foreach (['secret@example.net', '2099-02', 'Unique original customer announcement'] as $text) {
+            self::assertStringNotContainsString($text, $copy);
+        }
+        self::assertSame(3, DB::connection('maint')->table('maint_items')->count());
+        try {
+            $this->workflowRequest('items.update', 'PATCH', ['revision' => $revision] + $form, 1);
+            self::fail('Stale edit accepted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('revision', $e->errors());
+        }
+        $this->workflowRequest('items.update', 'PATCH', ['title' => 'New title'] + $form, 1);
+        self::assertCount(1, $list(['publication' => 'draft'])['matches']);
+    }
+
     public function testPlanningCalendarAndPersonalAssignments(): void
     {
         $this->planSetup();
@@ -1305,6 +1483,12 @@ final class PluginTest extends TestCase
         foreach (['month', 'week', 'agenda'] as $mode) {
             $filters = ['date' => '2026-12-28', 'mode' => $mode, 'technician' => 12];
             $html = $this->workflowRequest('calendar', 'GET', $filters)->render();
+            self::assertStringContainsString('title="Export private calendar (.ics)" aria-label="Export private calendar (.ics)"', $html);
+            self::assertStringContainsString('fa fa-download', $html);
+            foreach (['Previous' => 'left', 'Next' => 'right'] as $label => $direction) {
+                self::assertStringContainsString('title="' . $label . '" aria-label="' . $label . '"', $html);
+                self::assertStringContainsString('fa fa-chevron-' . $direction, $html);
+            }
             self::assertStringContainsString('Test maintenance', $html);
             self::assertStringNotContainsString('Other maintenance', $html);
         }
@@ -1457,6 +1641,7 @@ final class PluginTest extends TestCase
         $routes = $router->getRoutes()->getRoutesByName();
         $names = array_filter(array_keys($routes), fn ($name) => str_starts_with($name, 'maint.')
             || str_starts_with($name, 'widget.maint-'));
+        self::assertContains('maint.items.preview', $names);
         self::assertContains('maint.appearance', $names);
         self::assertContains('maint.feed', $names);
         $files = $this->createMock(\Illuminate\Filesystem\Filesystem::class);

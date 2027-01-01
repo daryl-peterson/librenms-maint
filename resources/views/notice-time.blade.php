@@ -1,12 +1,15 @@
 // Keep the native datetime field as the submitted value and no-script fallback.
 // A native datetime-local picker may display every minute even with step=900.
-function noticeTime(id) {
-    const field = document.getElementById(id);
+function noticeTime(field) {
+    const id = field.id;
+    const label = field.labels[0];
+    label.id = id + '-label';
     const group = $('<div role="group">').attr('aria-labelledby', id + '-label')
         .css({display: 'flex', flexWrap: 'wrap', gap: '5px'}).insertAfter(field);
-    const date = $('<input type="date" required class="form-control">').attr('id', id + '-date')
+    const date = $('<input type="date" class="form-control">').attr('id', id + '-date')
         .css({flex: '1 1 145px', minWidth: 0}).appendTo(group)[0];
-    document.getElementById(id + '-label').htmlFor = date.id;
+    date.required = field.required;
+    label.htmlFor = date.id;
 
     function choices(label, values) {
         const select = $('<select required class="form-control">').attr('aria-label', label)
@@ -44,17 +47,7 @@ function noticeTime(id) {
         field.value = date.value ? date.value + 'T' + String(hours).padStart(2, '0') + ':' + minute.value : '';
         $(field).trigger('change');
     });
-    return display;
+    field.addEventListener('maint:set-time', event => display(event.detail));
 }
 
-noticeTime('starts_at');
-const showStop = noticeTime('ends_at');
-@isset($template)
-    $('#starts_at').on('change', function () {
-        if (this.value) {
-            const stop = new Date(this.value + 'Z');
-            stop.setUTCMinutes(stop.getUTCMinutes() + {{ (int) $template->minutes }});
-            showStop(stop.toISOString().slice(0, 16));
-        }
-    });
-@endisset
+panel.querySelectorAll('input[type="datetime-local"]:not([readonly])').forEach(noticeTime);

@@ -26,7 +26,7 @@
             @if ($latest)
                 <form method="post" action="{{ route('maint.progress.withdraw', $item->id) }}">
                     @csrf
-                    <button class="btn btn-default btn-sm">{{ __('Remove from public page') }}</button>
+                    <button class="btn btn-default btn-sm" title="{{ __('Remove from public page') }}"><i class="fa fa-eye-slash" aria-hidden="true"></i> {{ __('Remove from public page') }}</button>
                     <small>{{ __('Keeps the timeline here. Previous updates will stay hidden if you publish again.') }}</small>
                 </form>
             @endif
@@ -41,7 +41,7 @@
                         <label for="note">{{ __('Internal progress note') }}</label>
                         <textarea id="note" class="form-control" name="body" rows="2" required maxlength="2000">{{ old('audience') === 'internal' ? old('body') : '' }}</textarea>
                     </div>
-                    <button class="btn btn-default" name="audience" value="internal">{{ __('Save internal note') }}</button>
+                    <button class="btn btn-default" name="audience" value="internal" title="{{ __('Save internal note') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save internal note') }}</button>
                 </form>
                 <hr>
                 <h2 class="h4">{{ __('Customer update') }}</h2>

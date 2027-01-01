@@ -40,7 +40,7 @@
                     <option value="{{ $notice->id }}">{{ $notice->label }}</option>
                 @endforeach
             </select>
-            <button type="button" class="btn btn-default" id="todo-reset">{{ __('Clear') }}</button>
+            <button type="button" class="btn btn-default" id="todo-reset" title="{{ __('Clear') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Clear') }}</button>
         </div>
     @endif
     <div class="table-responsive">

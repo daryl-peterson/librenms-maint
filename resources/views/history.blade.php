@@ -27,21 +27,22 @@
                                 <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
                                 <small class="text-muted">
                                     {{ __('Created') }} {{ $item->created_at }} ·
-                                    {{ $item->kind === 'notice' ? __('Closed') : __('Completed') }} {{ $item->completed_at }}
+                                    <span class="label label-success">{{ __('Completed') }}</span> {{ $item->completed_at }}
                                 </small>
                                 <form method="post" action="{{ route('maint.items.reopen', $item->id) }}" style="margin-top:8px">
                                     @csrf
                                     @if ($item->kind === 'notice')
-                                        <a class="btn btn-default btn-xs" href="{{ route('maint.progress.show', $item->id) }}">{{ __('Progress') }}</a>
+                                        @include('maint::duplicate')
+                                        <a class="btn btn-default btn-xs" href="{{ route('maint.progress.show', $item->id) }}" title="{{ __('Progress') }}" aria-label="{{ __('Progress') }}"><i class="fa fa-tasks" aria-hidden="true"></i></a>
                                     @endif
                                     <button type="submit" class="btn btn-default btn-xs">
                                         <i class="fa fa-undo" aria-hidden="true"></i>
                                         {{ $item->kind === 'notice' ? __('Reopen notice') : __('Reopen to-do') }}
                                     </button>
                                     @if ($item->schedule_id)
-                                        <a class="btn btn-default btn-xs" href="{{ route('maint.native', $item->id) }}">{{ __('Review or end schedule') }}</a>
+                                        <a class="btn btn-default btn-xs" href="{{ route('maint.native', $item->id) }}" title="{{ __('Review or end schedule') }}"><i class="fa fa-calendar" aria-hidden="true"></i> {{ __('Review or end schedule') }}</a>
                                     @endif
-                                    <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}">{{ __('Delete') }}</a>
+                                    <a class="btn btn-danger btn-xs" href="{{ route('maint.items.confirm-delete', $item->id) }}" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="fa fa-trash" aria-hidden="true"></i></a>
                                 </form>
                             </li>
                         @empty
