@@ -8,15 +8,44 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class Workflow
-{
-    public static function revision(object $row, ?object $latest = null): string
-    {
+/**
+ * Handle workflow operations for LibreNMS maintenance.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class Workflow {
+
+    /**
+     * Generate a revision hash for a maintenance item.
+     *
+     * @param object $row
+     * @param object|null $latest
+     * @return string
+     *
+     * @since 0.0.1
+     */
+    public static function revision(object $row, ?object $latest = null): string {
         return hash('sha256', serialize([$row, $latest?->id]));
     }
 
-    public static function checkRevision(Request $request, object $row, ?object $latest = null): void
-    {
+    /**
+     * Check if the revision of a maintenance item matches the provided revision.
+     *
+     * @param Request $request
+     * @param object $row
+     * @param object|null $latest
+     * @return void
+     *
+     * @throws ValidationException
+     *
+     * @since 0.0.1
+     */
+    public static function checkRevision(Request $request, object $row, ?object $latest = null): void {
         if ($request->input('revision') !== self::revision($row, $latest)) {
             throw ValidationException::withMessages([
                 'revision' => __('This record has changed. Copy your edits, reload the page and review the latest version before saving.'),
@@ -24,25 +53,53 @@ final class Workflow
         }
     }
 
-    public static function authorize(PluginManagerInterface $plugins): void
-    {
+    /**
+     * Authorize the current user for workflow operations.
+     *
+     * @param PluginManagerInterface $plugins
+     * @return void
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     *
+     * @since 0.0.1
+     */
+    public static function authorize(PluginManagerInterface $plugins): void {
         Gate::authorize('plugin.admin');
         abort_unless($plugins->pluginEnabled(PluginProvider::NAME), 404);
         abort_unless(MaintenanceDatabase::status() === MaintenanceDatabase::Ready, 503);
     }
 
-    public static function log(?int $id, string $action, string $details = ''): void
-    {
+    /**
+     * Log an action for a maintenance item.
+     *
+     * @param int|null $id
+     * @param string $action
+     * @param string $details
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function log(?int $id, string $action, string $details = ''): void {
         $user = request()->user();
         DB::connection('maint')->table('maint_audit')->insert([
-            'item_id' => $id, 'action' => $action, 'details' => $details,
+            'item_id' => $id,
+            'action' => $action,
+            'details' => $details,
             'actor' => $user ? $user->username . ' (#' . $user->getAuthIdentifier() . ')' : 'System',
             'created_at' => now(),
         ]);
     }
 
-    public static function noticeChoices(array $linked, bool $includeOpen = true)
-    {
+    /**
+     * Get the available notice choices for a maintenance item.
+     *
+     * @param array $linked
+     * @param bool $includeOpen
+     * @return \Illuminate\Support\Collection
+     *
+     * @since 0.0.1
+     */
+    public static function noticeChoices(array $linked, bool $includeOpen = true) {
         return DB::connection('maint')->table('maint_items')->where('kind', 'notice')
             ->where(function ($query) use ($linked, $includeOpen) {
                 $query->whereIn('id', $linked);
@@ -59,9 +116,19 @@ final class Workflow
             });
     }
 
-    // Called inside the item transaction so a notice cannot close during assignment.
-    public static function changeParent(array &$fields, ?int $previous = null): void
-    {
+    /**
+     * Change the parent notice for a maintenance item.
+     * Called inside the item transaction so a notice cannot close during assignment.
+     *
+     * @param array $fields
+     * @param int|null $previous
+     * @return void
+     *
+     * @throws ValidationException
+     *
+     * @since 0.0.1
+     */
+    public static function changeParent(array &$fields, ?int $previous = null): void {
         if (! array_key_exists('parent_id', $fields)) {
             return;
         }
@@ -73,8 +140,17 @@ final class Workflow
         }
     }
 
-    public static function logParentChange(int $task, ?int $previous, ?int $next): void
-    {
+    /**
+     * Log the change of a parent notice for a maintenance item.
+     *
+     * @param int $task
+     * @param int|null $previous
+     * @param int|null $next
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function logParentChange(int $task, ?int $previous, ?int $next): void {
         if ($previous === $next) {
             return;
         }
@@ -86,8 +162,17 @@ final class Workflow
         }
     }
 
-    public static function tasks(?string $text): array
-    {
+    /**
+     * Parse the tasks from a text input.
+     *
+     * @param string|null $text
+     * @return array
+     *
+     * @throws ValidationException
+     *
+     * @since 0.0.1
+     */
+    public static function tasks(?string $text): array {
         $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text ?? '')), 'strlen'));
         if (count($lines) > 100 || ($lines && max(array_map('mb_strlen', $lines)) > 4000)) {
             throw ValidationException::withMessages(['tasks' => __('Use up to 100 tasks of at most 4000 characters each.')]);
@@ -96,26 +181,57 @@ final class Workflow
         return $lines;
     }
 
-    public static function addTasks(int $id, array $tasks): void
-    {
+    /**
+     * Add tasks to a maintenance item.
+     *
+     * @param int $id
+     * @param array $tasks
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function addTasks(int $id, array $tasks): void {
         foreach ($tasks as $task) {
             $child = DB::connection('maint')->table('maint_items')->insertGetId([
-                'kind' => 'todo', 'parent_id' => $id, 'message' => $task, 'created_at' => now(), 'updated_at' => now(),
+                'kind' => 'todo',
+                'parent_id' => $id,
+                'message' => $task,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
             self::log($id, 'Added checklist task', "#$child");
         }
     }
 
-    public static function checkClose(int $id, Request $request): void
-    {
-        if (DB::connection('maint')->table('maint_items')->where('parent_id', $id)->whereNull('completed_at')->exists()
-            && ! $request->boolean('close_unfinished')) {
+    /**
+     * Check if a maintenance item can be closed.
+     *
+     * @param int $id
+     * @param Request $request
+     * @return void
+     *
+     * @throws ValidationException
+     *
+     * @since 0.0.1
+     */
+    public static function checkClose(int $id, Request $request): void {
+        if (
+            DB::connection('maint')->table('maint_items')->where('parent_id', $id)->whereNull('completed_at')->exists()
+            && ! $request->boolean('close_unfinished')
+        ) {
             throw ValidationException::withMessages(['close_unfinished' => __('Finish the outstanding tasks or confirm closing with unfinished tasks.')]);
         }
     }
 
-    public static function attach($notices): void
-    {
+    /**
+     * Attach tasks to the given maintenance notices.
+     *
+     * @param \Illuminate\Support\Collection $notices
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function attach($notices): void {
         if ($notices->isEmpty()) {
             return;
         }

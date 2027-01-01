@@ -7,14 +7,37 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class WorkflowController
-{
-    public function __construct(private PluginManagerInterface $plugins)
-    {
+/**
+ * Controller for handling workflow operations in LibreNMS maintenance.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class WorkflowController {
+    /**
+     * WorkflowController constructor.
+     *
+     * @param PluginManagerInterface $plugins
+     *
+     * @since 0.0.1
+     */
+    public function __construct(private PluginManagerInterface $plugins) {
     }
 
-    public function checklist(Request $request, int $id): RedirectResponse
-    {
+    /**
+     * Handle checklist operations for a maintenance notice.
+     *
+     * @param Request $request
+     * @param int $id
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function checklist(Request $request, int $id): RedirectResponse {
         Workflow::authorize($this->plugins);
         $data = $request->validate([
             'operation' => 'required|in:add,attach,detach,finish,reopen,assign',
@@ -62,8 +85,15 @@ final class WorkflowController
         return redirect()->route('maint.items.notice')->withFragment('notice-' . $id);
     }
 
-    public function templates(Request $request): View|RedirectResponse
-    {
+    /**
+     * Display and manage maintenance templates.
+     *
+     * @param Request $request
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function templates(Request $request): View|RedirectResponse {
         Workflow::authorize($this->plugins);
         $db = DB::connection('maint');
         $table = $db->table('maint_templates');
@@ -117,12 +147,19 @@ final class WorkflowController
         return redirect()->route('maint.templates');
     }
 
-    public function audit(Request $request): View
-    {
+    /**
+     * Display the audit log for maintenance items.
+     *
+     * @param Request $request
+     * @return View
+     *
+     * @since 0.0.1
+     */
+    public function audit(Request $request): View {
         Workflow::authorize($this->plugins);
         $id = $request->integer('item');
         $events = DB::connection('maint')->table('maint_audit')
-            ->when($id, fn ($q) => $q->where('item_id', $id))
+            ->when($id, fn($q) => $q->where('item_id', $id))
             ->orderByDesc('id')->simplePaginate(50, ['*'], 'page', max(1, $request->integer('page')))->appends(['item' => $id]);
 
         return view('maint::audit', compact('events', 'id'));
