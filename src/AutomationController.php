@@ -21,7 +21,7 @@ final class AutomationController
         $json = DB::connection('maint')->table('maint_rules')->where('id', 1)->value('settings');
 
         return json_decode($json ?? '{}', true) + [
-            'customer' => [], 'team' => [], 'start' => false, 'end' => false,
+            'repeat_hours' => 0, 'customer' => [], 'team' => [], 'start' => false, 'end' => false,
             'start_message' => 'Scheduled maintenance has started.',
             'subject' => '{company} · {event} · {title}',
             'body' => "{event}\n{title}\n{start} – {end}\n{message}\n{url}",
@@ -39,7 +39,7 @@ final class AutomationController
             ]);
         }
         $fields = $request->validate([
-            'customer' => 'array', 'team' => 'array',
+            'repeat_hours' => 'integer|in:0,1,4,12,24', 'customer' => 'array', 'team' => 'array',
             'customer.*' => 'string|in:' . implode(',', array_diff(array_keys(self::EVENTS), ['assigned', 'expiry'])),
             'team.*' => 'string|in:' . implode(',', array_keys(self::EVENTS)),
             'start_message' => 'required|string|max:2000', 'subject' => 'required|string|max:180',

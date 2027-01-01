@@ -1,5 +1,7 @@
 @php
     $notices = $matches;
+    $mine = request()->boolean('mine');
+    $mineLabel = $mine ? __('Show all maintenance') : __('My Maintenance');
 @endphp
 <div class="panel-body">
     <div style="display:flex;align-items:center;flex-wrap:wrap;gap:15px;margin-bottom:15px">
@@ -8,8 +10,14 @@
            title="{{ __('Add new notice') }}" aria-label="{{ __('Add new notice') }}">
             <i class="fa fa-plus" aria-hidden="true"></i>
         </a>
-        <a href="{{ route('maint.items.import') }}">{{ __('Import LibreNMS schedule') }}</a>
-        <a href="{{ route('maint.items.notice', request()->except('mine') + (request()->boolean('mine') ? [] : ['mine' => 1])) }}">{{ request()->boolean('mine') ? __('Show all') : __('My Maintenance') }}</a>
+        <a class="btn btn-default btn-sm" href="{{ route('maint.items.import') }}"
+           title="{{ __('Import LibreNMS schedule') }}" aria-label="{{ __('Import LibreNMS schedule') }}">
+            <i class="fa fa-download" aria-hidden="true"></i>
+        </a>
+        <a class="btn btn-sm {{ $mine ? 'btn-primary active' : 'btn-default' }}" href="{{ route('maint.items.notice', request()->except('mine') + ($mine ? [] : ['mine' => 1])) }}"
+           title="{{ $mineLabel }}" aria-label="{{ $mineLabel }}">
+            <i class="fa {{ $mine ? 'fa-users' : 'fa-user' }}" aria-hidden="true"></i>
+        </a>
         <a style="margin-left:auto" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('Public status page') }} ↗</a>
     </div>
     @if (session('maint_notice_saved'))
@@ -67,6 +75,9 @@
                         </td>
                         <td>
                             <span class="label label-{{ ['published' => 'success', 'internal' => 'default', 'draft' => 'warning'][$item->publication] }}">{{ __(\DRP\Maint\NoticeList::PUBLICATION[$item->publication]) }}</span>
+                            @if ($item->review && !$item->published)
+                                <div><small>{{ __('Review') }} · {{ __(ucfirst($item->review)) }}</small></div>
+                            @endif
                             @if ($item->published)
                                 <div class="text-muted"><small>{{ __('Last customer update') }}<br>{{ $item->latest->created_at }}</small></div>
                             @endif
@@ -84,6 +95,7 @@
                         <td colspan="8" style="padding:0;border:0">
                             <div id="details-{{ $item->id }}" class="collapse {{ $open ? 'in' : '' }}">
                                 <div class="panel-body">
+                                    @include('maint::plan')
                                     @include('maint::item-details', ['manage' => true])
                                 </div>
                             </div>

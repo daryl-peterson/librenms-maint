@@ -134,6 +134,9 @@ final class ItemController
         if (!$item) {
             $this->newNoticeTasks($request, $fields);
         }
+        if ($item) {
+            PlanController::checkPublication($item, $fields);
+        }
         $public = NoticePublication::editorFields($request, $fields);
         $token = NoticePublication::issue($request, $item);
         $response = NoticePublication::preview($this->plugins, $id, $public);
@@ -188,6 +191,19 @@ final class ItemController
         abort_unless($item, 404);
 
         $latest = $item->kind === 'notice' ? MaintenanceJobs::latest($id) : null;
+        $move = [];
+        if ($item->kind === 'notice' && $request->has('move')) {
+            $request->validate(['move' => 'required|date_format:Y-m-d']);
+            Workflow::checkRevision($request, $item, $latest);
+            $zone = config('app.timezone');
+            $start = \Carbon\CarbonImmutable::parse($item->starts_at, $zone);
+            $duration = \Carbon\CarbonImmutable::parse($item->ends_at, $zone)->timestamp - $start->timestamp;
+            $next = $start->setDateFrom($request->input('move'));
+            if ($duration <= 0 || $next->format('H:i') !== $start->format('H:i')) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['move' => __('Choose a valid local time in the editor.')]);
+            }
+            $move = ['starts_at' => $next->toDateTimeString(), 'ends_at' => $next->addRealSeconds($duration)->toDateTimeString()];
+        }
         $selected = $request->old('device_id', $item->device_id);
         $deviceId = filter_var($selected, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $device = $deviceId ? Device::find($deviceId) : null;
@@ -195,6 +211,7 @@ final class ItemController
 
         return view('maint::management', [
             'databaseStatus' => MaintenanceDatabase::Ready,
+            'move' => $move,
             'editing' => $item,
             'latest' => $latest,
             'revision' => Workflow::revision($item, $latest),
@@ -219,6 +236,12 @@ final class ItemController
             Workflow::checkRevision($request, $item, $item->kind === 'notice' ? MaintenanceJobs::latest($id) : null);
             $fields = $this->validatedFields($request, $item->kind);
             $publication = $item->kind === 'notice' ? NoticePublication::confirm($request, $item, $fields) : null;
+            if ($publication) {
+                PlanController::checkPublication($item, $fields);
+            } elseif ($item->review && PlanController::changed($item, $fields) && !MaintenanceJobs::latest($id)) {
+                $fields['review'] = 'pending';
+                $fields['requested_by'] = $request->user()->getAuthIdentifier();
+            }
             Workflow::changeParent($fields, $item->parent_id);
             $query->update($fields + ['updated_at' => now()]);
             $changes = [];

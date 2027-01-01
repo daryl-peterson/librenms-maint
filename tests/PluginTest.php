@@ -1525,6 +1525,120 @@ final class PluginTest extends TestCase
         self::assertSame(404, $this->workflowRequest('event', 'GET', [], 1)->status());
     }
 
+    public function testSeriesCalendarAndApproval(): void
+    {
+        $this->planSetup();
+        $form = ['kind' => 'notice', 'title' => 'Switch work', 'message' => 'Private',
+            'starts_at' => '2027-01-31T23:00', 'ends_at' => '2027-02-01T00:17'];
+        $this->workflowRequest('items.store', 'POST', $form + ['tasks' => 'Check traffic', 'recipients' => 'only@example.net']);
+        $items = DB::connection('maint')->table('maint_items');
+        $plan = fn ($action, $args = []) => $this->workflowRequest('plan', 'POST',
+            ['action' => $action, 'revision' => $this->revision(1)] + $args, 1);
+        $plan('repeat', ['frequency' => 'monthly', 'copies' => 2]);
+        self::assertSame(6, $items->count());
+        self::assertSame('2027-02-28 23:00:00', (clone $items)->find(3)->starts_at);
+        self::assertSame('2027-04-01 00:17:00', (clone $items)->find(5)->ends_at);
+        self::assertEmpty((clone $items)->find(3)->recipients);
+        self::assertSame(3, (clone $items)->find(4)->parent_id);
+        $calendar = $this->workflowRequest('calendar', 'GET', ['date' => '2027-01-31'])->render();
+        self::assertStringContainsString('draggable="true"', $calendar);
+        $edit = $this->workflowRequest('items.edit', 'GET', ['move' => '2027-02-05', 'revision' => $this->revision(1)], 1)->render();
+        self::assertStringContainsString('2027-02-06T00:17', $edit);
+        self::assertSame('2027-01-31 23:00:00', (clone $items)->find(1)->starts_at);
+        $plan('request');
+        try {
+            $plan('approve');
+            self::fail('Self approval');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            self::assertSame(403, $e->getStatusCode());
+        }
+        $publish = fn () => $this->workflowRequest('progress.store', 'POST', $form + [
+            'audience' => 'public', 'status' => 'scheduled', 'body' => 'Scheduled work'], 1);
+        try {
+            $publish();
+            self::fail('Published while pending');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('review', $e->errors());
+        }
+        $this->user->user_id = 12;
+        $plan('reject', ['reason' => 'Review scope']);
+        $this->user->user_id = 11;
+        $plan('request');
+        $this->user->user_id = 12;
+        $plan('approve');
+        $this->user->user_id = 11;
+        $this->workflowRequest('items.update', 'PATCH', ['title' => 'New scope'] + $form, 1);
+        self::assertSame('pending', (clone $items)->find(1)->review);
+        $this->user->user_id = 12;
+        $plan('approve');
+        $publish();
+        self::assertSame('New scope', \DRP\Maint\MaintenanceJobs::latest(1)->title);
+        $html = $this->workflowRequest('items.notice')->render();
+        foreach (['aria-label="Import LibreNMS schedule"', 'aria-label="My Maintenance"', 'Create series'] as $label) {
+            self::assertStringContainsString($label, $html);
+        }
+    }
+
+    public function testHistoryReportAndSafeExport(): void
+    {
+        $this->planSetup();
+        $this->workflowRequest('items.store', 'POST', self::WINDOW + ['title' => '=Formula', 'message' => 'Private note', 'kind' => 'notice']);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Review, routing']);
+        DB::connection('maint')->table('maint_items')->update(['completed_at' => '2026-12-28 12:00:00']);
+        $report = $this->workflowRequest('reports');
+        self::assertSame(1, $report->getData()['late']);
+        self::assertStringContainsString('90', $report->render());
+        self::assertCount(0, $this->workflowRequest('reports', 'GET', ['from' => '2026-12-29'])->getData()['records']);
+        $response = $this->workflowRequest('reports', 'GET', ['csv' => 1, 'until' => '2026-12-28']);
+        ob_start();
+        $response->sendContent();
+        $csv = ob_get_clean();
+        self::assertStringContainsString("'=Formula", $csv);
+        self::assertStringContainsString('"Review, routing"', $csv);
+        self::assertStringNotContainsString('Private note', $csv);
+    }
+
+    public function testSubscriberOverdueCadenceAndRemoval(): void
+    {
+        $this->planSetup();
+        $clock = \Carbon\CarbonImmutable::parse('2026-12-28 11:35:00', 'UTC');
+        \Carbon\Carbon::setTestNow($clock);
+        try {
+            $this->saveRules(['customer' => ['overdue'], 'repeat_hours' => 1]);
+            $subscribe = ['action' => 'add', 'email' => 'Customer@example.net'];
+            try {
+                $this->workflowRequest('subscribers', 'POST', $subscribe);
+                self::fail('Missing consent');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                self::assertArrayHasKey('consent', $e->errors());
+            }
+            $this->workflowRequest('subscribers', 'POST', $subscribe + ['consent' => 1]);
+            self::assertStringContainsString('customer@example.net', $this->workflowRequest('subscribers')->render());
+            $this->workflowRequest('items.store', 'POST', self::WINDOW + ['kind' => 'notice', 'title' => 'Work', 'message' => 'SECRET']);
+            $this->workflowRequest('progress.store', 'POST', self::WINDOW + ['audience' => 'public', 'status' => 'working', 'body' => 'Update'], 1);
+            $sent = [];
+            $mail = function ($to, $subject, $body) use (&$sent) {
+                $sent[] = [$to, $body];
+                return true;
+            };
+            $tick = fn () => \DRP\Maint\MaintenanceJobs::run($this->plugins, $mail);
+            $tick();
+            $tick();
+            self::assertCount(1, $sent);
+            self::assertSame('customer@example.net', $sent[0][0]);
+            self::assertStringNotContainsString('SECRET', $sent[0][1]);
+            \Carbon\Carbon::setTestNow($clock->addHour());
+            $tick();
+            self::assertCount(2, $sent);
+            $this->workflowRequest('subscribers', 'POST', ['action' => 'remove', 'id' => 1]);
+            \Carbon\Carbon::setTestNow($clock->addHours(2));
+            $tick();
+            self::assertCount(2, $sent);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
+
     public function testTimedRemindersAutomaticStartAndMailPrivacy(): void
     {
         $this->planSetup();

@@ -44,6 +44,9 @@
                         @csrf
                         @isset($editing)
                             @method('PATCH')
+                            @if (!empty($move))
+                                <p class="alert alert-info">{{ __('Review the proposed window and save to reschedule. Linked LibreNMS schedules and public times must be updated separately.') }}</p>
+                            @endif
                             <input type="hidden" name="revision" value="{{ old('revision', $revision) }}">
                         @else
                             <input type="hidden" name="kind" value="{{ $kind }}">
@@ -91,7 +94,7 @@
                                     <div class="form-group col-sm-6">
                                         <label id="{{ $key }}-label" for="{{ $key }}">{{ __($caption) }} ({{ config('app.timezone') }})</label>
                                         <input type="datetime-local" class="form-control" id="{{ $key }}" name="{{ $key }}" required
-                                            value="{{ old('notice_id') ? '' : old($key, str_replace(' ', 'T', substr($editing->$key ?? '', 0, 16))) }}">
+                                            value="{{ old('notice_id') ? '' : old($key, str_replace(' ', 'T', substr($move[$key] ?? $editing->$key ?? '', 0, 16))) }}">
                                     </div>
                                 @endforeach
                             </div>

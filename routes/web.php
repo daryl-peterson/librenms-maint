@@ -5,6 +5,9 @@ use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'can:plugin.admin'])->prefix('maint')->name('maint.')->group(function (): void {
+    Route::get('reports', \DRP\Maint\ReportController::class)->name('reports');
+    Route::match(['get', 'post'], 'subscribers', \DRP\Maint\SubscriberController::class)->name('subscribers');
+    Route::post('items/{id}/plan', \DRP\Maint\PlanController::class)->whereNumber('id')->name('plan');
     Route::get('calendar', \DRP\Maint\CalendarController::class)->name('calendar');
     Route::match(['get', 'post'], 'automation', \DRP\Maint\AutomationController::class)->name('automation');
     Route::match(['get', 'post'], 'items/{id}/schedule', \DRP\Maint\NativeController::class)->whereNumber('id')->name('native');

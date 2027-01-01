@@ -55,6 +55,9 @@ final class NativeController
             $item = (clone $items)->lockForUpdate()->first();
             abort_unless($item, 404);
             $op = $data['operation'];
+            if ($op === 'extend' && $item->review && !MaintenanceJobs::latest($id)) {
+                self::reject('Publish the approved plan before extending its schedule.');
+            }
             if ($op === 'create') {
                 Gate::authorize('create', AlertSchedule::class);
             }

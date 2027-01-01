@@ -47,6 +47,9 @@ final class CalendarController
         for ($day = $first; $day < $last; $day = $day->addDay()) {
             $days[$day->toDateString()] = [];
         }
+        foreach ($rows as $row) {
+            $row->revision = Workflow::revision($row, $updates->get($row->id));
+        }
         NoticeSchedules::attach($rows, ItemDevices::visibleNames($rows));
         foreach ($rows as $row) {
             $row->latest = $updates->get($row->id);

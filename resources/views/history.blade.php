@@ -13,6 +13,10 @@
                         </div>
                     </div>
                 @else
+                    <div class="panel-body">
+                        <a class="btn btn-default btn-sm" href="{{ route('maint.reports') }}">{{ __('Completion report') }}</a>
+                        <a class="btn btn-default btn-sm" href="{{ route('maint.reports', ['csv' => 1]) }}"><i class="fa fa-download" aria-hidden="true"></i> {{ __('Export history CSV') }}</a>
+                    </div>
                     <ul class="list-group">
                         @forelse ($history as $item)
                             <li class="list-group-item">

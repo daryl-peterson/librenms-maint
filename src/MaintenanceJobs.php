@@ -46,7 +46,10 @@ final class MaintenanceJobs
             if ($audience === 'customer' && (! $update || in_array($event, ['assigned', 'expiry'], true))) {
                 continue;
             }
-            $targets = $audience === 'team' ? Planning::team($item) : Planning::addresses($item->recipients);
+            $targets = $audience === 'team' ? Planning::team($item) : array_unique(array_merge(
+                array_map('strtolower', Planning::addresses($item->recipients)),
+                DB::connection('maint')->table('maint_subscribers')->pluck('email')->all()
+            ));
             foreach ($targets as $target) {
                 if ($audience === 'team' && $target >= Planning::CONTACT_BASE) {
                     continue;
@@ -133,7 +136,16 @@ final class MaintenanceJobs
                 self::queue($item, $seconds <= 3600 ? 'hour' : 'day', $latest, $window->starts_at, $audience, $rules);
             }
             if ($window->ends_at < $now) {
-                self::queue($item, 'overdue', $latest, $window->ends_at, $audience, $rules);
+                $key = $window->ends_at;
+                $hours = (int) ($rules['repeat_hours'] ?? 0);
+                if ($hours > 0) {
+                    $elapsed = now()->timestamp - CarbonImmutable::parse($window->ends_at, config('app.timezone'))->timestamp;
+                    $period = intdiv($elapsed, $hours * 3600);
+                    if ($period > 0) {
+                        $key .= ':' . $hours . ':' . $period;
+                    }
+                }
+                self::queue($item, 'overdue', $latest, $key, $audience, $rules);
             }
         }
         if ($item->schedule_id && in_array('expiry', $rules['team'], true)) {
@@ -169,7 +181,8 @@ final class MaintenanceJobs
             ->where('published', true)->find($delivery->update_id) : null;
         if ($customer) {
             $email = $delivery->recipient;
-            if (! $update || ! in_array($email, Planning::addresses($item->recipients), true)) {
+            if (!$update || (!in_array(strtolower($email), array_map('strtolower', Planning::addresses($item->recipients)), true)
+                && !$db->table('maint_subscribers')->where('email', strtolower($email))->exists())) {
                 return null;
             }
         } else {

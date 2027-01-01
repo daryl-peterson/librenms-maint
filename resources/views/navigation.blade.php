@@ -20,7 +20,9 @@
             'maint.audit' => 'Audit',
             'maint.appearance' => 'Branding',
             'maint.automation' => 'Notifications',
+            'maint.reports' => 'Reports',
             'plugin.settings' => 'Settings',
+            'maint.subscribers' => 'Subscriptions',
             'maint.templates' => 'Templates',
         ])
         <div class="dropdown">

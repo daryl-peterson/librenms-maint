@@ -38,6 +38,8 @@ enum MaintenanceDatabase: string
 
     private const PRIORITY = '2026_12_30_000003_add_todo_priority';
 
+    private const REVIEW = '2027_01_01_000001_add_plan_review';
+
     private const DETAILS = '2026_12_31_000001_add_notice_details';
 
     private const COLUMNS = [
@@ -70,7 +72,11 @@ enum MaintenanceDatabase: string
             $planning = in_array(self::PLANNING, $ran, true);
             $contacts = in_array(self::CONTACTS, $ran, true);
             $details = in_array(self::DETAILS, $ran, true);
-            if (! in_array(self::DETAILS, $files, true)
+            $review = in_array(self::REVIEW, $ran, true);
+            if (! in_array(self::REVIEW, $files, true)
+                || $schema->hasTable('maint_subscribers') !== $review
+                || ($exists && $schema->hasColumns('maint_items', ['review', 'requested_by'])) !== $review
+                || ! in_array(self::DETAILS, $files, true)
                 || ($exists && $schema->hasColumns('maint_items', ['title', 'service', 'area'])) !== $details
                 || ($schema->hasTable('maint_updates') && $schema->hasColumn('maint_updates', 'service')) !== $details
                 || ! in_array(self::PRIORITY, $files, true)

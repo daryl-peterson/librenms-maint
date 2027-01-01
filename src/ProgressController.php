@@ -84,6 +84,7 @@ final class ProgressController
             abort_unless($item, 404);
 
             Workflow::checkRevision($request, $item, MaintenanceJobs::latest($id));
+            PlanController::checkPublication($item, array_intersect_key($fields, self::WINDOW_RULES));
 
             return NoticePublication::preview($this->plugins, $id, $fields + self::publicDetails($item));
         }
@@ -93,6 +94,7 @@ final class ProgressController
             abort_unless($item, 404);
             if ($public) {
                 Workflow::checkRevision($request, $item, MaintenanceJobs::latest($id));
+                PlanController::checkPublication($item, array_intersect_key($fields, self::WINDOW_RULES));
             }
             if ($complete) {
                 Workflow::checkClose($id, $request);
@@ -139,7 +141,11 @@ final class ProgressController
         $notice = $this->notice($id);
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id) {
-            abort_unless($notice->lockForUpdate()->first(), 404);
+            $item = (clone $notice)->lockForUpdate()->first();
+            abort_unless($item, 404);
+            if ($item->review) {
+                $notice->update(['review' => 'pending', 'requested_by' => request()->user()->getAuthIdentifier()]);
+            }
             Planning::removePending($id);
             Workflow::log($id, 'Withdrew public updates');
             $db->table('maint_updates')->where('item_id', $id)->update(['published' => false]);

@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.12
+# LibreNMS Maintenance v0.0.13
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -7,6 +7,27 @@ By [Daryl Peterson](https://github.com/daryl-peterson)
 LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a [customer maintenance page](#customer-maintenance-page) with your [company name and logo](#customize-the-public-page). Internal notices, staff notes, device assignments and to-dos stay private.
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
+
+## New in v0.0.13
+
+[Release notes](releases/v0.0.13.md) · **One database upgrade is required.** Back up the LibreNMS and plugin databases before updating. Open **More → Settings → Run Database Upgrade** and confirm with **Test Migrations**. The public page and JSON feed are unavailable while the migration is pending.
+
+### Planning and approval
+
+- Under **Notices → Details → Recurring notices and plan approval**, create 1–24 additional daily, weekly or monthly notices. Each is independent and private. Copies retain the maintenance scope, assignments, duration and checklist. Review recipients and configure alert schedules separately for each copy. Monthly dates use the original day or the last available day of a shorter month.
+- Request optional plan approval before first publication. Another plugin administrator can approve or reject with a reason. Review decisions appear in Audit. Saving changes to the scope, targets or dates requires fresh approval before publication. Approval does not publish anything.
+- Drag an open notice in the month or week calendar to another date. Review the proposed start and stop in the editor before saving. Use the pencil to edit without dragging. Rescheduling does not move LibreNMS alert schedules or publish customer times.
+- The Notices toolbar now uses labeled icons for **Import LibreNMS schedule** and **My Maintenance**. The active personal filter switches to **Show all maintenance**.
+
+### Email
+
+- **More → Notifications** can repeat enabled overdue reminders every 1, 4, 12 or 24 hours while work remains open. The default remains one reminder. Intervals are measured from the window end. Technician reminders use internal times. Customer reminders use published times.
+- **More → Subscriptions** lets administrators add consenting customers to all public notice emails or unsubscribe them. Only enabled customer events are sent. An address also listed directly on a notice receives one copy per event. Remove it from that notice separately to stop direct mail.
+
+### Reporting
+
+- Open **More → Reports** to filter by completion date and review closed notices, completed tasks, late closures and average minutes from scheduled start to closure. This measures recorded closure time, which can differ from service downtime.
+- Download private CSV history from History or export the selected date range from Reports. The export includes internal to-do text. Share it only with authorized staff.
 
 ## New in v0.0.12
 
@@ -42,7 +63,7 @@ cd /opt/librenms
 3. Select **Test Migrations**. If the database login is missing, enter the plugin database credentials and select **Test and Save Settings**. The database must already exist. The account needs permission to create and alter tables and indexes. When migrations are pending, back up the LibreNMS and plugin databases, then select **Run Database Upgrade** to create or update the Maintenance tables, including `maint_contacts` and the `maint_items.priority` field. Run **Test Migrations** again to confirm the database is up to date.
 4. Open **Notices → + (Add new notice)** or **To-Dos → + (Add new to-do)**. Choose a monitored device, enter an unmonitored device name or leave **Device (optional)** blank for general work.
 
-On **Notices**, select the status badge or the pencil icon to open the same form with the notice filled in. Use **Save and Publish** in the editor or **Progress** for timeline updates. Expand **Details** for the checklist, quick updates, schedule management, closing and deletion. Open **More** for Audit, Branding, Notifications, Settings and Templates.
+On **Notices**, select the status badge or the pencil icon to open the same form with the notice filled in. Use **Save and Publish** in the editor or **Progress** for timeline updates. Expand **Details** for the checklist, quick updates, schedule management, closing and deletion. Open **More** for Audit, Branding, Notifications, Reports, Settings, Subscriptions and Templates.
 
 ## Update the plugin
 

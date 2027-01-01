@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreNMS Maintenance v0.0.12 · Project guide</title>
+<title>LibreNMS Maintenance v0.0.13 · Project guide</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
@@ -38,8 +38,9 @@ li{margin-bottom:8px}
 <header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
 <main>
 <nav aria-label="Contents"><ul>
-<li><a href="#librenms-maintenance-v0012" id="toc-librenms-maintenance-v0012">LibreNMS Maintenance v0.0.12</a>
+<li><a href="#librenms-maintenance-v0013" id="toc-librenms-maintenance-v0013">LibreNMS Maintenance v0.0.13</a>
 <ul>
+<li><a href="#new-in-v0013" id="toc-new-in-v0013">New in v0.0.13</a></li>
 <li><a href="#new-in-v0012" id="toc-new-in-v0012">New in v0.0.12</a></li>
 <li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
 <li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
@@ -53,11 +54,30 @@ li{margin-bottom:8px}
 <li><a href="#development" id="toc-development">Development</a></li>
 </ul></li>
 </ul></nav>
-<article><h1 id="librenms-maintenance-v0012">LibreNMS Maintenance v0.0.12</h1>
+<article><h1 id="librenms-maintenance-v0013">LibreNMS Maintenance v0.0.13</h1>
 <p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
 <p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
 <p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
 <p><a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
+<h2 id="new-in-v0013">New in v0.0.13</h2>
+<p><a href="releases/v0.0.13.md">Release notes</a> · <strong>One database upgrade is required.</strong> Back up the LibreNMS and plugin databases before updating. Open <strong>More → Settings → Run Database Upgrade</strong> and confirm with <strong>Test Migrations</strong>. The public page and JSON feed are unavailable while the migration is pending.</p>
+<h3 id="planning-and-approval">Planning and approval</h3>
+<ul>
+<li>Under <strong>Notices → Details → Recurring notices and plan approval</strong>, create 1–24 additional daily, weekly or monthly notices. Each is independent and private. Copies retain the maintenance scope, assignments, duration and checklist. Review recipients and configure alert schedules separately for each copy. Monthly dates use the original day or the last available day of a shorter month.</li>
+<li>Request optional plan approval before first publication. Another plugin administrator can approve or reject with a reason. Review decisions appear in Audit. Saving changes to the scope, targets or dates requires fresh approval before publication. Approval does not publish anything.</li>
+<li>Drag an open notice in the month or week calendar to another date. Review the proposed start and stop in the editor before saving. Use the pencil to edit without dragging. Rescheduling does not move LibreNMS alert schedules or publish customer times.</li>
+<li>The Notices toolbar now uses labeled icons for <strong>Import LibreNMS schedule</strong> and <strong>My Maintenance</strong>. The active personal filter switches to <strong>Show all maintenance</strong>.</li>
+</ul>
+<h3 id="email">Email</h3>
+<ul>
+<li><strong>More → Notifications</strong> can repeat enabled overdue reminders every 1, 4, 12 or 24 hours while work remains open. The default remains one reminder. Intervals are measured from the window end. Technician reminders use internal times. Customer reminders use published times.</li>
+<li><strong>More → Subscriptions</strong> lets administrators add consenting customers to all public notice emails or unsubscribe them. Only enabled customer events are sent. An address also listed directly on a notice receives one copy per event. Remove it from that notice separately to stop direct mail.</li>
+</ul>
+<h3 id="reporting">Reporting</h3>
+<ul>
+<li>Open <strong>More → Reports</strong> to filter by completion date and review closed notices, completed tasks, late closures and average minutes from scheduled start to closure. This measures recorded closure time, which can differ from service downtime.</li>
+<li>Download private CSV history from History or export the selected date range from Reports. The export includes internal to-do text. Share it only with authorized staff.</li>
+</ul>
 <h2 id="new-in-v0012">New in v0.0.12</h2>
 <p><a href="releases/v0.0.12.md">Release notes</a> · Use <strong>Save and Publish</strong> on a new or existing notice to review a branded customer preview before publishing. <strong>Save changes</strong> keeps the customer draft private. Calendar navigation and downloads now use icon buttons.</p>
 <h3 id="managing-notices">Managing notices</h3>
@@ -82,7 +102,7 @@ li{margin-bottom:8px}
 <li>Select <strong>Test Migrations</strong>. If the database login is missing, enter the plugin database credentials and select <strong>Test and Save Settings</strong>. The database must already exist. The account needs permission to create and alter tables and indexes. When migrations are pending, back up the LibreNMS and plugin databases, then select <strong>Run Database Upgrade</strong> to create or update the Maintenance tables, including <code>maint_contacts</code> and the <code>maint_items.priority</code> field. Run <strong>Test Migrations</strong> again to confirm the database is up to date.</li>
 <li>Open <strong>Notices → + (Add new notice)</strong> or <strong>To-Dos → + (Add new to-do)</strong>. Choose a monitored device, enter an unmonitored device name or leave <strong>Device (optional)</strong> blank for general work.</li>
 </ol>
-<p>On <strong>Notices</strong>, select the status badge or the pencil icon to open the same form with the notice filled in. Use <strong>Save and Publish</strong> in the editor or <strong>Progress</strong> for timeline updates. Expand <strong>Details</strong> for the checklist, quick updates, schedule management, closing and deletion. Open <strong>More</strong> for Audit, Branding, Notifications, Settings and Templates.</p>
+<p>On <strong>Notices</strong>, select the status badge or the pencil icon to open the same form with the notice filled in. Use <strong>Save and Publish</strong> in the editor or <strong>Progress</strong> for timeline updates. Expand <strong>Details</strong> for the checklist, quick updates, schedule management, closing and deletion. Open <strong>More</strong> for Audit, Branding, Notifications, Reports, Settings, Subscriptions and Templates.</p>
 <h2 id="update-the-plugin">Update the plugin</h2>
 <h3 id="packagist-installation">Packagist installation</h3>
 <p>Run the following as the LibreNMS service account to update Maintenance. This also switches an installation pinned to a release such as <code>0.0.2</code> to <code>dev-main</code>.</p>

@@ -9,7 +9,7 @@
         @if (session('maint_saved'))<p class="alert alert-success">{{ __('Rules saved.') }}</p>@endif
         @if (isset($errors) && $errors->any())<p class="alert alert-danger">{{ $errors->first() }}</p>@endif
         @if ($failed)<p class="alert alert-warning">{{ __('Failed deliveries after retries') }} · {{ $failed }}</p>@endif
-        <p>{{ __('Enable only the messages you want to send. Uses the LibreNMS scheduler and mail configuration. Messages go individually to assigned technicians or the customer addresses entered on each notice.') }}</p>
+        <p>{{ __('Enable only the messages you want to send. Uses the LibreNMS scheduler and mail configuration. Messages go individually to assigned technicians or to subscribers and the customer addresses entered on each notice.') }}</p>
         <table class="table table-condensed">
             <thead><tr><th>{{ __('Event') }}</th><th>{{ __('Technicians') }}</th><th>{{ __('Customers') }}</th></tr></thead>
             @foreach ($events as $code => $label)
@@ -26,6 +26,15 @@
                 </tr>
             @endforeach
         </table>
+        <div class="form-group">
+            <label for="repeat-hours">{{ __('Repeat enabled overdue emails') }}</label>
+            <select id="repeat-hours" name="repeat_hours" class="form-control">
+                @foreach ([0 => 'Once only', 1 => 'Hourly', 4 => 'Every 4 hours', 12 => 'Every 12 hours', 24 => 'Daily'] as $hours => $label)
+                    <option value="{{ $hours }}" @selected((int) $rules['repeat_hours'] === $hours)>{{ __($label) }}</option>
+                @endforeach
+            </select>
+            <a href="{{ route('maint.subscribers') }}">{{ __('Manage customer subscriptions') }}</a>
+        </div>
         <label for="subject">{{ __('Email subject') }}</label>
         <input class="form-control" name="subject" id="subject" required maxlength="180" value="{{ old('subject',$rules['subject']) }}">
         <label for="body">{{ __('Email message') }}</label>
