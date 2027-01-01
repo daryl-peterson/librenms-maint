@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Class DatabaseSettings
+ * DatabaseSettings handles the configuration and management of the maintenance database connection.
  *
- * @package DRP\Maint
+ * @package     librenms-maint
  * @author      Daryl Peterson <daryl.peterson@gmail.com>
  * @copyright   Copyright (c) 2026, Daryl Peterson
  * @license     https://opensource.org MIT License

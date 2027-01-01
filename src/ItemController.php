@@ -10,29 +10,59 @@ use Illuminate\Http\Request;
 use App\Models\Device;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use \Illuminate\Http\Response;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class ItemController
-{
-    public function __construct(private PluginManagerInterface $plugins)
-    {
+/**
+ * ItemController handles the management of maintenance items within the plugin.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class ItemController {
+
+    /**
+     * ItemController constructor.
+     *
+     * @param PluginManagerInterface $plugins The plugin manager instance.
+     *
+     * @since 0.0.1
+     */
+    public function __construct(private PluginManagerInterface $plugins) {
     }
 
-    private function authorize(): void
-    {
+    /**
+     * Authorize the current user for plugin administration.
+     *
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    private function authorize(): void {
         Gate::authorize('plugin.admin');
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
     }
 
-    public function index(string $kind): View
-    {
+    /**
+     * Display the list of maintenance items based on the kind.
+     *
+     * @param string $kind The kind of maintenance items to display.
+     * @return View
+     *
+     * @since 0.0.1
+     */
+    public function index(string $kind): View {
         $this->authorize();
         $status = MaintenanceDatabase::status();
         $data = $status === MaintenanceDatabase::Ready ? ActiveItems::load($kind) : [];
 
         if ($status === MaintenanceDatabase::Ready && request()->boolean('mine')) {
             $uid = (int) request()->user()?->getAuthIdentifier();
-            $data['items']->put($kind, $data['items']->get($kind, collect())->filter(fn ($item) => in_array($uid, Planning::team($item), true)));
+            $data['items']->put($kind, $data['items']->get($kind, collect())->filter(fn($item) => in_array($uid, Planning::team($item), true)));
         }
         if ($kind === 'todo' && $status === MaintenanceDatabase::Ready) {
             $data['notices'] = Workflow::noticeChoices($data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all());
@@ -47,8 +77,10 @@ final class ItemController
             $data['templates'] = $db->table('maint_templates')->orderBy('name')->get();
             $data['template'] = $data['templates']->firstWhere('id', request()->integer('template'));
             if ($duplicate) {
-                $source = $db->table('maint_items')->where('kind', 'notice')->find(request()->integer('duplicate'),
-                    ['id', 'title', 'area', 'service', 'message', 'technician_id', 'supporting', 'device_id', 'device_label', 'targets']);
+                $source = $db->table('maint_items')->where('kind', 'notice')->find(
+                    request()->integer('duplicate'),
+                    ['id', 'title', 'area', 'service', 'message', 'technician_id', 'supporting', 'device_id', 'device_label', 'targets']
+                );
                 abort_unless($source, 404);
                 $data['copy'] = $source;
                 $data['template'] = null;
@@ -73,8 +105,15 @@ final class ItemController
         ]);
     }
 
-    public function history(Request $request): View
-    {
+    /**
+     * Display the history of completed maintenance items.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return View
+     *
+     * @since 0.0.1
+     */
+    public function history(Request $request): View {
         $this->authorize();
         $status = MaintenanceDatabase::status();
         $data = ['databaseStatus' => $status];
@@ -91,16 +130,29 @@ final class ItemController
         return view('maint::history', $data);
     }
 
-    private function items(): Builder
-    {
+    /**
+     * Get the query builder for maintenance items.
+     *
+     * @return Builder
+     *
+     * @since 0.0.1
+     */
+    private function items(): Builder {
         $this->authorize();
         abort_unless(MaintenanceDatabase::status() === MaintenanceDatabase::Ready, 503);
 
         return DB::connection('maint')->table('maint_items');
     }
 
-    public function contact(Request $request): RedirectResponse|JsonResponse
-    {
+    /**
+     * Add or update a contact for maintenance items.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return RedirectResponse|JsonResponse
+     *
+     * @since 0.0.1
+     */
+    public function contact(Request $request): RedirectResponse|JsonResponse {
         Workflow::authorize($this->plugins);
         $data = $request->validate(['name' => 'required|string|max:150', 'kind' => 'required|in:todo,notice']);
         $name = trim($data['name']);
@@ -119,8 +171,16 @@ final class ItemController
         return redirect()->route('maint.items.' . $data['kind'], ['add' => 1])->withInput(['technician_id' => $id]);
     }
 
-    public function preview(Request $request, ?int $id = null): \Illuminate\Http\Response
-    {
+    /**
+     * Preview a maintenance item.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param int|null $id The ID of the maintenance item.
+     * @return Response
+     *
+     * @since 0.0.1
+     */
+    public function preview(Request $request, ?int $id = null): Response {
         $items = $this->items();
         $item = null;
         if ($id !== null) {
@@ -154,8 +214,16 @@ final class ItemController
         return $response;
     }
 
-    private function newNoticeTasks(Request $request, array &$fields): array
-    {
+    /**
+     * Create new notice tasks based on the request and fields.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param array $fields The validated fields.
+     * @return array The list of tasks.
+     *
+     * @since 0.0.1
+     */
+    private function newNoticeTasks(Request $request, array &$fields): array {
         $data = $request->validate(['template_id' => 'nullable|integer|min:1', 'tasks' => 'nullable|string|max:16000']);
         if (! empty($data['template_id'])) {
             $template = DB::connection('maint')->table('maint_templates')->find($data['template_id']);
@@ -169,8 +237,15 @@ final class ItemController
         return Workflow::tasks($data['tasks'] ?? null);
     }
 
-    public function store(Request $request): RedirectResponse
-    {
+    /**
+     * Store a new maintenance item.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function store(Request $request): RedirectResponse {
         $items = $this->items();
         $fields = $this->validatedFields($request);
         $items->getConnection()->transaction(function () use ($items, $fields, $request) {
@@ -194,8 +269,16 @@ final class ItemController
         return $this->afterSave($request, $fields['kind']);
     }
 
-    public function edit(Request $request, int $id): View
-    {
+    /**
+     * Show the form for editing a maintenance item.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param int $id The ID of the maintenance item.
+     * @return View
+     *
+     * @since 0.0.1
+     */
+    public function edit(Request $request, int $id): View {
         $item = $this->items()->where('id', $id)->whereNull('completed_at')->first();
         abort_unless($item, 404);
 
@@ -237,8 +320,16 @@ final class ItemController
         ]);
     }
 
-    public function update(Request $request, int $id): RedirectResponse
-    {
+    /**
+     * Update a maintenance item.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param int $id The ID of the maintenance item.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function update(Request $request, int $id): RedirectResponse {
         $items = $this->items();
         $kind = $items->getConnection()->transaction(function () use ($items, $request, $id) {
             $query = $items->where('id', $id)->whereNull('completed_at');
@@ -309,8 +400,16 @@ final class ItemController
         return $this->afterSave($request, $kind);
     }
 
-    private function afterSave(Request $request, string $kind): RedirectResponse
-    {
+    /**
+     * Handle the response after saving a maintenance item.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param string $kind The kind of maintenance item.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    private function afterSave(Request $request, string $kind): RedirectResponse {
         $response = redirect()->route('maint.items.' . $kind);
         if ($kind === 'notice' && $request->boolean('customer_editor')) {
             $response->with('maint_notice_saved', $request->has('publish_token')
@@ -321,8 +420,16 @@ final class ItemController
         return $response;
     }
 
-    private function validatedFields(Request $request, ?string $kind = null): array
-    {
+    /**
+     * Validate and return the fields from the request.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param string|null $kind The kind of maintenance item.
+     * @return array The validated fields.
+     *
+     * @since 0.0.1
+     */
+    private function validatedFields(Request $request, ?string $kind = null): array {
         $selection = $request->input('device_id');
         $manual = is_string($selection) && str_starts_with($selection, 'manual:');
         $rules = [
@@ -403,9 +510,15 @@ final class ItemController
 
         return $fields;
     }
-
-    public function confirmDelete(int $id): View
-    {
+    /**
+     * Show the confirmation page for deleting a maintenance item.
+     *
+     * @param int $id The ID of the maintenance item.
+     * @return View
+     *
+     * @since 0.0.1
+     */
+    public function confirmDelete(int $id): View {
         $item = $this->items()->find($id);
         abort_unless($item, 404);
 
@@ -417,8 +530,16 @@ final class ItemController
         ]);
     }
 
-    public function destroy(Request $request, int $id): RedirectResponse
-    {
+    /**
+     * Delete a maintenance item.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param int $id The ID of the maintenance item.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function destroy(Request $request, int $id): RedirectResponse {
         $items = $this->items();
         $fields = $request->validate(['confirm' => 'required|accepted', 'revision' => 'required|string|size:64']);
 
@@ -441,32 +562,67 @@ final class ItemController
             return redirect()->route($this->listRoute($item));
         });
     }
-
-    private function listRoute(object $item): string
-    {
+    /**
+     * Get the route name for listing maintenance items.
+     *
+     * @param object $item The maintenance item.
+     * @return string The route name.
+     *
+     * @since 0.0.1
+     */
+    private function listRoute(object $item): string {
         return 'maint.items.' . ($item->completed_at === null ? $item->kind : 'history');
     }
 
-    private function revision(object $item): string
-    {
+    /**
+     * Get the revision hash for a maintenance item.
+     *
+     * @param object $item The maintenance item.
+     * @return string The revision hash.
+     *
+     * @since 0.0.1
+     */
+    private function revision(object $item): string {
         $lastUpdate = DB::connection('maint')->table('maint_updates')
             ->where('item_id', $item->id)->max('id');
 
         return hash('sha256', serialize([$item, $lastUpdate]));
     }
 
-    public function complete(int $id): RedirectResponse
-    {
+    /**
+     * Mark a maintenance item as completed.
+     *
+     * @param int $id The ID of the maintenance item.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function complete(int $id): RedirectResponse {
         return $this->setCompleted($id, true);
     }
 
-    public function reopen(int $id): RedirectResponse
-    {
+    /**
+     * Reopen a maintenance item.
+     *
+     * @param int $id The ID of the maintenance item.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function reopen(int $id): RedirectResponse {
         return $this->setCompleted($id, false);
     }
 
-    private function setCompleted(int $id, bool $completed): RedirectResponse
-    {
+    /**
+     * Set the completion status of a maintenance item.
+     *
+     * @param int $id The ID of the maintenance item.
+     * @param bool $completed The completion status.
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    private function setCompleted(int $id, bool $completed): RedirectResponse {
         $query = $this->items()->where('id', $id);
         $db = $query->getConnection();
 

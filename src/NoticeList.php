@@ -4,12 +4,28 @@ namespace DRP\Maint;
 
 use Illuminate\Support\Collection;
 
-final class NoticeList
-{
+/**
+ * Notice list helper for filtering and publication status.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class NoticeList {
     public const PUBLICATION = ['internal' => 'Internal', 'draft' => 'Draft changes', 'published' => 'Published'];
 
-    public static function publication(object $item): string
-    {
+    /**
+     * Get the publication status of a maintenance item.
+     *
+     * @param object $item
+     * @return string
+     *
+     * @since 0.0.1
+     */
+    public static function publication(object $item): string {
         if (!$item->latest) {
             return 'internal';
         }
@@ -34,8 +50,17 @@ final class NoticeList
         return 'published';
     }
 
-    public static function filter(Collection $rows, Collection $devices, Collection $technicians): array
-    {
+    /**
+     * Filter maintenance items based on query parameters.
+     *
+     * @param Collection $rows
+     * @param Collection $devices
+     * @param Collection $technicians
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function filter(Collection $rows, Collection $devices, Collection $technicians): array {
         $filters = [];
         foreach (['search', 'device', 'technician', 'status', 'publication', 'from', 'until'] as $key) {
             $filters[$key] = is_string(request()->query($key)) ? trim(request()->query($key)) : '';
@@ -47,8 +72,15 @@ final class NoticeList
             $item->publication = self::publication($item);
             $team = Planning::team($item);
             $targets = implode(' ', [$devices->get($item->device_id ?? '') ?? $item->device_label, ...array_values($item->targetsList ?? [])]);
-            $text = implode(' ', ['#'.$item->id, $item->title, $item->message, $item->service, $item->area,
-                $targets, $technicians->only($team)->implode(' ')]);
+            $text = implode(' ', [
+                '#' . $item->id,
+                $item->title,
+                $item->message,
+                $item->service,
+                $item->area,
+                $targets,
+                $technicians->only($team)->implode(' ')
+            ]);
             if (($filters['search'] !== '' && mb_stripos($text, $filters['search']) === false)
                 || ($filters['device'] !== '' && mb_stripos($targets, $filters['device']) === false)
                 || ($filters['technician'] !== '' && ($filters['technician'] === 'none'
@@ -56,7 +88,8 @@ final class NoticeList
                 || ($filters['status'] !== '' && $filters['status'] !== $item->state)
                 || ($filters['publication'] !== '' && $filters['publication'] !== $item->publication)
                 || ($filters['from'] && (!$item->ends_at || substr($item->ends_at, 0, 10) < $filters['from']))
-                || ($filters['until'] && (!$item->starts_at || substr($item->starts_at, 0, 10) > $filters['until']))) {
+                || ($filters['until'] && (!$item->starts_at || substr($item->starts_at, 0, 10) > $filters['until']))
+            ) {
                 continue;
             }
             $matches->push($item);

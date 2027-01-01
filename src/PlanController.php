@@ -8,10 +8,27 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class PlanController
-{
-    public static function checkPublication(object $item, array $fields): void
-    {
+/**
+ * Controller for handling maintenance plan actions.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class PlanController {
+    /**
+     * Check if the given maintenance plan item is ready for publication.
+     *
+     * @param object $item
+     * @param array $fields
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function checkPublication(object $item, array $fields): void {
         if (!$item->review || MaintenanceJobs::latest($item->id)) {
             return;
         }
@@ -20,9 +37,17 @@ final class PlanController
         }
     }
 
-    public static function changed(object $item, array $fields): bool
-    {
-        foreach (['title','service','area','starts_at','ends_at','device_id','device_label','targets','message'] as $key) {
+    /**
+     * Determine if the given maintenance plan item has changed based on the provided fields.
+     *
+     * @param object $item
+     * @param array $fields
+     * @return bool
+     *
+     * @since 0.0.1
+     */
+    public static function changed(object $item, array $fields): bool {
+        foreach (['title', 'service', 'area', 'starts_at', 'ends_at', 'device_id', 'device_label', 'targets', 'message'] as $key) {
             if (array_key_exists($key, $fields) && (string) $fields[$key] !== (string) $item->$key) {
                 return true;
             }
@@ -31,8 +56,17 @@ final class PlanController
         return false;
     }
 
-    public function __invoke(Request $request, int $id, PluginManagerInterface $plugins): RedirectResponse
-    {
+    /**
+     * Handle the incoming request for a maintenance plan action.
+     *
+     * @param Request $request
+     * @param int $id
+     * @param PluginManagerInterface $plugins
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function __invoke(Request $request, int $id, PluginManagerInterface $plugins): RedirectResponse {
         Workflow::authorize($plugins);
         $data = $request->validate([
             'action' => 'required|in:repeat,request,approve,reject',
@@ -73,8 +107,19 @@ final class PlanController
         return redirect()->route('maint.items.notice')->with('maint_notice_saved', $message);
     }
 
-    private function repeat(object $item, string $frequency, int $copies): void
-    {
+    /**
+     * Repeat a maintenance plan item according to the specified frequency and number of copies.
+     *
+     * @param object $item
+     * @param string $frequency
+     * @param int $copies
+     * @return void
+     *
+     * @throws ValidationException
+     *
+     * @since 0.0.1
+     */
+    private function repeat(object $item, string $frequency, int $copies): void {
         $db = DB::connection('maint');
         $items = $db->table('maint_items');
         if (!$item->starts_at || !$item->ends_at || $item->ends_at <= $item->starts_at) {
@@ -84,8 +129,18 @@ final class PlanController
         $start = CarbonImmutable::parse($item->starts_at, config('app.timezone'));
         $duration = CarbonImmutable::parse($item->ends_at, config('app.timezone'))->timestamp - $start->timestamp;
         $tasks = (clone $items)->where('parent_id', $item->id)->where('kind', 'todo')->orderBy('id')->pluck('message')->all();
-        $base = array_intersect_key((array) $item, array_flip(['kind','title','message','service','area','device_id',
-            'device_label','targets','technician_id','supporting']));
+        $base = array_intersect_key((array) $item, array_flip([
+            'kind',
+            'title',
+            'message',
+            'service',
+            'area',
+            'device_id',
+            'device_label',
+            'targets',
+            'technician_id',
+            'supporting'
+        ]));
         $last = $item->ends_at;
         for ($i = 1; $i <= $copies; $i++) {
             $next = match ($frequency) {
@@ -100,8 +155,12 @@ final class PlanController
             if ($last <= $next->toDateTimeString()) {
                 throw ValidationException::withMessages(['copies' => __('Choose a window outside the repeated hour.')]);
             }
-            $id = $items->insertGetId($base + ['starts_at' => $next, 'ends_at' => $last,
-                'created_at' => now(), 'updated_at' => now()]);
+            $id = $items->insertGetId($base + [
+                'starts_at' => $next,
+                'ends_at' => $last,
+                'created_at' => now(),
+                'updated_at' => now()
+            ]);
             Workflow::addTasks($id, $tasks);
             Workflow::log($id, 'Recurring notice', '#' . $item->id);
         }

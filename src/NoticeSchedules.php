@@ -8,11 +8,28 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use LibreNMS\Enum\MaintenanceBehavior;
 
-final class NoticeSchedules
-{
-    // Resolve links on read so later assignments, changes and deletions are reflected.
-    public static function attach(Collection $notices, Collection $devices): void
-    {
+/**
+ * NoticeSchedules helper for attaching and matching maintenance schedules to notices.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class NoticeSchedules {
+
+    /**
+     * Attach maintenance schedules to the given notices based on the provided devices.
+     *
+     * @param Collection $notices
+     * @param Collection $devices
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function attach(Collection $notices, Collection $devices): void {
         $expanded = collect();
         $devices = clone $devices;
         foreach ($notices as $notice) {
@@ -55,8 +72,16 @@ final class NoticeSchedules
         }
     }
 
-    private static function matchDevices(Collection $notices, Collection $devices): void
-    {
+    /**
+     * Match the given notices to the provided devices and their maintenance schedules.
+     *
+     * @param Collection $notices
+     * @param Collection $devices
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    private static function matchDevices(Collection $notices, Collection $devices): void {
         $windows = [];
         foreach ($notices as $notice) {
             $notice->schedules = $notice->conflicts = [];
@@ -76,7 +101,7 @@ final class NoticeSchedules
         }
 
         try {
-            $targets = fn ($query) => $query->select('devices.device_id', 'devices.location_id')
+            $targets = fn($query) => $query->select('devices.device_id', 'devices.location_id')
                 ->whereIn('devices.device_id', $devices->keys());
             $schedules = AlertSchedule::query()
                 ->where('start', '<=', max(array_column($windows, 2)))
@@ -89,8 +114,8 @@ final class NoticeSchedules
                     continue;
                 }
                 $assigned = $schedule->devices->pluck('device_id')
-                    ->concat($schedule->locations->flatMap(fn ($location) => $location->devices->pluck('device_id')))
-                    ->concat($schedule->deviceGroups->flatMap(fn ($group) => $group->devices->pluck('device_id')));
+                    ->concat($schedule->locations->flatMap(fn($location) => $location->devices->pluck('device_id')))
+                    ->concat($schedule->deviceGroups->flatMap(fn($group) => $group->devices->pluck('device_id')));
                 foreach ($assigned->unique() as $id) {
                     $byDevice[$id][] = $schedule;
                 }
@@ -139,8 +164,17 @@ final class NoticeSchedules
         }
     }
 
-    private static function overlaps(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool
-    {
+    /**
+     * Determine if the given schedule overlaps with the specified time range.
+     *
+     * @param AlertSchedule $schedule
+     * @param CarbonImmutable $start
+     * @param CarbonImmutable $stop
+     * @return bool
+     *
+     * @since 0.0.1
+     */
+    private static function overlaps(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool {
         $from = CarbonImmutable::parse($schedule->getRawOriginal('start'), 'UTC');
         $until = CarbonImmutable::parse($schedule->getRawOriginal('end'), 'UTC');
         for ($day = $start->subDay(); $day < $stop->addDay() && $day <= $start->addDays(8); $day = $day->addDay()) {
@@ -157,13 +191,29 @@ final class NoticeSchedules
         return false;
     }
 
-    private static function utc(string $date): CarbonImmutable
-    {
+    /**
+     * Convert the given date string to a UTC CarbonImmutable instance.
+     *
+     * @param string $date
+     * @return CarbonImmutable
+     *
+     * @since 0.0.1
+     */
+    private static function utc(string $date): CarbonImmutable {
         return CarbonImmutable::parse($date, config('app.timezone'))->utc();
     }
 
-    public static function covers(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool
-    {
+    /**
+     * Determine if the given schedule covers the specified time range.
+     *
+     * @param AlertSchedule $schedule
+     * @param CarbonImmutable $start
+     * @param CarbonImmutable $stop
+     * @return bool
+     *
+     * @since 0.0.1
+     */
+    public static function covers(AlertSchedule $schedule, CarbonImmutable $start, CarbonImmutable $stop): bool {
         $from = CarbonImmutable::parse($schedule->getRawOriginal('start'), 'UTC');
         $until = CarbonImmutable::parse($schedule->getRawOriginal('end'), 'UTC');
         if ($start < $from || $stop > $until || $stop <= $start) {

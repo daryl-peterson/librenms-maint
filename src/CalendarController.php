@@ -9,15 +9,26 @@ use Illuminate\View\View;
 use Illuminate\Http\Response;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class CalendarController
-{
-    public function __invoke(Request $request, PluginManagerInterface $plugins): View|Response
-    {
+/**
+ * CalendarController handles the display and filtering of maintenance calendar events.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class CalendarController {
+    public function __invoke(Request $request, PluginManagerInterface $plugins): View|Response {
         Workflow::authorize($plugins);
         $filters = $request->validate([
-            'date' => 'nullable|date_format:Y-m-d', 'mode' => 'in:month,week,agenda',
-            'device' => 'nullable|string|max:100', 'location' => 'nullable|string|max:100',
-            'technician' => 'nullable|integer', 'status' => 'nullable|string|max:20',
+            'date' => 'nullable|date_format:Y-m-d',
+            'mode' => 'in:month,week,agenda',
+            'device' => 'nullable|string|max:100',
+            'location' => 'nullable|string|max:100',
+            'technician' => 'nullable|integer',
+            'status' => 'nullable|string|max:20',
         ]);
         $now = CarbonImmutable::now(config('app.timezone'));
         $date = CarbonImmutable::parse($filters['date'] ?? $now, config('app.timezone'))->startOfDay();
@@ -32,8 +43,10 @@ final class CalendarController
             'week' => $first->addWeek(),
             default => $first->addDays(30),
         };
-        $shift = fn ($n) => match ($mode) {
-            'month' => $date->addMonthsNoOverflow($n), 'week' => $date->addWeeks($n), default => $date->addDays(30 * $n),
+        $shift = fn($n) => match ($mode) {
+            'month' => $date->addMonthsNoOverflow($n),
+            'week' => $date->addWeeks($n),
+            default => $date->addDays(30 * $n),
         };
         $db = DB::connection('maint');
         $rows = $db->table('maint_items')->where('kind', 'notice')->where('starts_at', '<', $last)
@@ -69,11 +82,12 @@ final class CalendarController
         foreach ($events as $row) {
             if ((! empty($filters['status']) && $filters['status'] !== $row->state)
                 || (! empty($filters['technician']) && ! in_array((int) $filters['technician'], $row->team, true))
-                || (! empty($filters['device']) && ! collect($row->members)->contains(fn ($host) => stripos($host, $filters['device']) !== false))) {
+                || (! empty($filters['device']) && ! collect($row->members)->contains(fn($host) => stripos($host, $filters['device']) !== false))
+            ) {
                 continue;
             }
             if (! empty($filters['location']) && ! \App\Models\Device::whereKey(array_keys($row->members))
-                ->whereHas('location', fn ($query) => $query->where('location', 'like', '%' . $filters['location'] . '%'))->exists()) {
+                ->whereHas('location', fn($query) => $query->where('location', 'like', '%' . $filters['location'] . '%'))->exists()) {
                 continue;
             }
             $row->url = route('maint.progress.show', $row->id);
@@ -81,8 +95,10 @@ final class CalendarController
             $row->title ??= "Maintenance #$row->id";
             $export[] = $row;
             foreach ($days as $key => $_) {
-                if ($key >= substr($row->starts_at, 0, 10) && $key . ' 00:00:00' < $row->ends_at
-                    && ($mode !== 'agenda' || $key === max($first->toDateString(), substr($row->starts_at, 0, 10)))) {
+                if (
+                    $key >= substr($row->starts_at, 0, 10) && $key . ' 00:00:00' < $row->ends_at
+                    && ($mode !== 'agenda' || $key === max($first->toDateString(), substr($row->starts_at, 0, 10)))
+                ) {
                     $days[$key][] = $row;
                 }
             }

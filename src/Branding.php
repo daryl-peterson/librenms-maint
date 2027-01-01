@@ -6,9 +6,9 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Class Branding
+ * Branding handles the visual branding settings for the application.
  *
- * @package DRP\Maint
+ * @package     librenms-maint
  * @author      Daryl Peterson <daryl.peterson@gmail.com>
  * @copyright   Copyright (c) 2026, Daryl Peterson
  * @license     https://opensource.org MIT License
@@ -17,17 +17,28 @@ use Illuminate\Validation\ValidationException;
  */
 final class Branding {
     public const COLORS = [
-        'background' => '#f4f7fa', 'card' => '#ffffff',
-        'text' => '#172f43', 'secondary' => '#495f73',
-        'accent' => '#117a76', 'company' => '#0b6965',
-        'border' => '#d6e1e8', 'link' => '#096764',
+        'background' => '#f4f7fa',
+        'card' => '#ffffff',
+        'text' => '#172f43',
+        'secondary' => '#495f73',
+        'accent' => '#117a76',
+        'company' => '#0b6965',
+        'border' => '#d6e1e8',
+        'link' => '#096764',
         'timeline' => '#137b77',
     ];
 
     public const COLOR_PATTERN = '/^#[a-fA-F0-9]{6}$/D';
 
-    public static function palette(mixed $saved): array
-    {
+    /**
+     * Get the color palette, merging saved values with defaults.
+     *
+     * @param mixed $saved The saved color settings.
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function palette(mixed $saved): array {
         $colors = self::COLORS;
         foreach ($colors as $key => $default) {
             $value = $saved[$key] ?? null;
@@ -38,7 +49,6 @@ final class Branding {
 
         return $colors;
     }
-
 
     /**
      * Get the display settings for branding.

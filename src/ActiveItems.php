@@ -5,9 +5,9 @@ namespace DRP\Maint;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Class ActiveItems
+ * Utility class for handling active maintenance items.
  *
- * @package DRP\Maint
+ * @package     librenms-maint
  * @author      Daryl Peterson <daryl.peterson@gmail.com>
  * @copyright   Copyright (c) 2026, Daryl Peterson
  * @license     https://opensource.org MIT License
@@ -32,7 +32,8 @@ final class ActiveItems {
         $items = $rows->groupBy('kind');
         $noticeIds = $items->get('notice', collect())->pluck('id');
         $updates = DB::connection('maint')->table('maint_updates');
-        $published = $noticeIds->isEmpty() ? collect() : (clone $updates)->whereIn('id',
+        $published = $noticeIds->isEmpty() ? collect() : (clone $updates)->whereIn(
+            'id',
             $updates->whereIn('item_id', $noticeIds)->where('published', true)->groupBy('item_id')->selectRaw('MAX(id)')
         )->get()->keyBy('item_id');
         foreach ($items->get('notice', []) as $notice) {

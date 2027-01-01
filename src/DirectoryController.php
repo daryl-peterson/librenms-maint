@@ -9,34 +9,86 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class DirectoryController
-{
-    public function __construct(private PluginManagerInterface $plugins)
-    {
+/**
+ * DirectoryController handles the management of circuit and power directories within the maintenance plugin.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class DirectoryController {
+    /**
+     * DirectoryController constructor.
+     *
+     * @param PluginManagerInterface $plugins The plugin manager instance.
+     *
+     * @since 0.0.1
+     */
+    public function __construct(private PluginManagerInterface $plugins) {
     }
 
-    public function circuits(Request $request): View|RedirectResponse
-    {
+    /**
+     * Display the list of circuits.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function circuits(Request $request): View|RedirectResponse {
         return $this->directory($request, power: false, assignments: true);
     }
 
-    public function circuitProviders(Request $request): View|RedirectResponse
-    {
+    /**
+     * Display the list of circuit providers.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function circuitProviders(Request $request): View|RedirectResponse {
         return $this->directory($request, power: false, assignments: false);
     }
 
-    public function power(Request $request): View|RedirectResponse
-    {
+    /**
+     * Display the list of power meters.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function power(Request $request): View|RedirectResponse {
         return $this->directory($request, power: true, assignments: true);
     }
 
-    public function powerProviders(Request $request): View|RedirectResponse
-    {
+    /**
+     * Display the list of power providers.
+     *
+     * @param Request $request The HTTP request instance.
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function powerProviders(Request $request): View|RedirectResponse {
         return $this->directory($request, power: true, assignments: false);
     }
 
-    private function directory(Request $request, bool $power, bool $assignments): View|RedirectResponse
-    {
+    /**
+     * Display the directory based on the type and assignments.
+     *
+     * @param Request $request The HTTP request instance.
+     * @param bool $power Whether to display power-related entries.
+     * @param bool $assignments Whether to display assignments or providers.
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    private function directory(Request $request, bool $power, bool $assignments): View|RedirectResponse {
         Workflow::authorize($this->plugins);
         $listRoute = $power ? 'maint.power' : 'maint.circuits';
         $providerRoute = $power ? 'maint.power-providers' : 'maint.circuit-providers';
@@ -118,8 +170,11 @@ final class DirectoryController
         }
 
         $filters = $request->validate([
-            'view' => 'integer|min:1', 'edit' => 'integer|min:1', 'provider' => 'nullable|integer|min:1',
-            'device' => 'nullable|integer|min:1', 'search' => 'nullable|string|max:160',
+            'view' => 'integer|min:1',
+            'edit' => 'integer|min:1',
+            'provider' => 'nullable|integer|min:1',
+            'device' => 'nullable|integer|min:1',
+            'search' => 'nullable|string|max:160',
         ]);
         $providers = $db->table($providerTable)->orderBy('name')->get()->keyBy('id');
         $listLabel = $power ? __('Power meters') : __('Circuits');
@@ -168,8 +223,15 @@ final class DirectoryController
         if ($search !== '') {
             $rows = $rows->filter(function ($row) use ($assignments, $providers, $devices, $search) {
                 $provider = $assignments ? $providers->get($row->provider_id) : $row;
-                $text = implode(' ', [$row->reference ?? '', $devices->get($row->device_id ?? 0),
-                    $provider->name, $provider->phones, $provider->website, $provider->notes, $row->notes]);
+                $text = implode(' ', [
+                    $row->reference ?? '',
+                    $devices->get($row->device_id ?? 0),
+                    $provider->name,
+                    $provider->phones,
+                    $provider->website,
+                    $provider->notes,
+                    $row->notes
+                ]);
 
                 return mb_stripos($text, $search) !== false;
             });
@@ -178,22 +240,35 @@ final class DirectoryController
         return view('maint::directory', $base + compact('rows', 'devices', 'filterDevice'));
     }
 
-    private function visibleAssignments(\Illuminate\Database\Query\Builder $table): array
-    {
+    /**
+     * Retrieve the visible assignments for the given table.
+     *
+     * @param \Illuminate\Database\Query\Builder $table The database query builder instance.
+     * @return array An array containing the rows and devices.
+     *
+     * @since 0.0.1
+     */
+    private function visibleAssignments(\Illuminate\Database\Query\Builder $table): array {
         $rows = $table->orderBy('reference')->get();
         $devices = ItemDevices::visibleNames($rows);
         // Keep orphaned assignments editable after LibreNMS removes a device.
         $unknown = $rows->pluck('device_id')->filter()->unique()->diff($devices->keys());
         if ($unknown->isNotEmpty()) {
             $hidden = Device::whereKey($unknown->values()->all())->pluck('device_id');
-            $rows = $rows->reject(fn ($row) => $hidden->contains($row->device_id));
+            $rows = $rows->reject(fn($row) => $hidden->contains($row->device_id));
         }
 
         return [$rows, $devices];
     }
 
-    public function export(): \Illuminate\Http\Response
-    {
+    /**
+     * Export the maintenance directory as an HTML file.
+     *
+     * @return \Illuminate\Http\Response
+     *
+     * @since 0.0.1
+     */
+    public function export(): \Illuminate\Http\Response {
         Workflow::authorize($this->plugins);
         $db = DB::connection('maint');
         $generated = now(config('app.timezone'));
@@ -220,8 +295,15 @@ final class DirectoryController
         ]);
     }
 
-    private function authorizeDevice(?int $id): ?Device
-    {
+    /**
+     * Authorize access to a device by its ID.
+     *
+     * @param int|null $id The device ID.
+     * @return Device|null The authorized device or null if not found.
+     *
+     * @since 0.0.1
+     */
+    private function authorizeDevice(?int $id): ?Device {
         $device = $id ? Device::find($id) : null;
         abort_if($device && Gate::denies('view', $device), 403);
 

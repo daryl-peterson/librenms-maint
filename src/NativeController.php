@@ -11,10 +11,29 @@ use Illuminate\View\View;
 use LibreNMS\Enum\MaintenanceBehavior;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class NativeController
-{
-    public function __invoke(Request $request, int $id, PluginManagerInterface $plugins): View|RedirectResponse
-    {
+/**
+ * Native controller for handling maintenance notices.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class NativeController {
+
+    /**
+     * Handle the maintenance notice request.
+     *
+     * @param Request $request
+     * @param int $id
+     * @param PluginManagerInterface $plugins
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function __invoke(Request $request, int $id, PluginManagerInterface $plugins): View|RedirectResponse {
         Workflow::authorize($plugins);
         Gate::authorize('viewAny', AlertSchedule::class);
         $db = DB::connection('maint');
@@ -115,8 +134,10 @@ final class NativeController
                     $schedule = $linked;
                     Gate::authorize('view', $schedule);
                     Gate::authorize('update', $schedule);
-                    if ($schedule->recurring || ! $schedule->start->equalTo($start)
-                        || ! $schedule->end->equalTo(CarbonImmutable::parse($item->ends_at, config('app.timezone')))) {
+                    if (
+                        $schedule->recurring || ! $schedule->start->equalTo($start)
+                        || ! $schedule->end->equalTo(CarbonImmutable::parse($item->ends_at, config('app.timezone')))
+                    ) {
                         self::reject('The schedule is recurring or its dates differ. Review it in LibreNMS.');
                     }
                     foreach ($targets['sets'] as $relation => $ids) {
@@ -143,8 +164,17 @@ final class NativeController
         return redirect()->route('maint.native', $id)->with('maint_success', __('Schedule saved. Publish any customer-facing changes through Progress.'));
     }
 
-    public static function endOnClose(int $id, Request $request, PluginManagerInterface $plugins): void
-    {
+    /**
+     * End the maintenance schedule when the notice is closed.
+     *
+     * @param int $id
+     * @param Request $request
+     * @param PluginManagerInterface $plugins
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function endOnClose(int $id, Request $request, PluginManagerInterface $plugins): void {
         if (! $request->boolean('end_native') || ! AutomationController::settings()['end']) {
             return;
         }
@@ -154,21 +184,45 @@ final class NativeController
         }
         $linked = AlertSchedule::findOrFail($item->schedule_id);
         $action = Request::create('/', 'POST', [
-            'operation' => 'end', 'confirm' => 1, 'revision' => self::revision($item, $linked),
+            'operation' => 'end',
+            'confirm' => 1,
+            'revision' => self::revision($item, $linked),
         ]);
         (new self())($action, $id, $plugins);
     }
 
-    private static function revision(object $item, ?AlertSchedule $linked): string
-    {
+    /**
+     * Generate a revision hash for the maintenance item and linked schedule.
+     *
+     * @param object $item
+     * @param AlertSchedule|null $linked
+     * @return string
+     *
+     * @since 0.0.1
+     */
+    private static function revision(object $item, ?AlertSchedule $linked): string {
         return hash('sha256', serialize([
-            $item->id, $item->schedule_id, $item->device_id, $item->targets, $item->starts_at, $item->ends_at,
-            $item->completed_at, $item->message, $linked?->getAttributes(),
+            $item->id,
+            $item->schedule_id,
+            $item->device_id,
+            $item->targets,
+            $item->starts_at,
+            $item->ends_at,
+            $item->completed_at,
+            $item->message,
+            $linked?->getAttributes(),
         ]));
     }
 
-    private static function reject(string $reason): never
-    {
+    /**
+     * Reject the maintenance schedule operation with a validation error.
+     *
+     * @param string $reason
+     * @return never
+     *
+     * @since 0.0.1
+     */
+    private static function reject(string $reason): never {
         throw ValidationException::withMessages(['schedule' => __($reason)]);
     }
 }

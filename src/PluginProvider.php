@@ -9,24 +9,66 @@ use LibreNMS\Interfaces\Plugins\Hooks\SettingsHook;
 use LibreNMS\Interfaces\Plugins\Hooks\SinglePageHook;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
+/**
+ * Plugin provider for the maintenance plugin.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
     public const VERSION = '0.0.14';
 
     // Keep this list aligned with routes/web.php, including the dashboard widgets.
     private const ROUTES = [
-        'maint.automation', 'maint.calendar', 'maint.event', 'maint.ics', 'maint.appearance', 'maint.branding', 'maint.feed', 'maint.public',
-        'widget.maint-notices', 'widget.maint-todos',
-        'maint.database.test', 'maint.database.upgrade', 'maint.database.credentials',
-        'maint.resources.export', 'maint.circuits', 'maint.circuit-providers', 'maint.power', 'maint.power-providers',
-        'maint.plan', 'maint.reports', 'maint.subscribers', 'maint.native', 'maint.checklist', 'maint.templates', 'maint.audit', 'maint.items.preview', 'maint.items.contact', 'maint.items.import', 'maint.items.notice', 'maint.items.todo', 'maint.items.history',
-        'maint.items.confirm-delete', 'maint.items.destroy', 'maint.items.edit',
-        'maint.items.update', 'maint.items.store', 'maint.items.reopen', 'maint.items.complete',
-        'maint.progress.show', 'maint.progress.store', 'maint.progress.withdraw',
+        'maint.automation',
+        'maint.calendar',
+        'maint.event',
+        'maint.ics',
+        'maint.appearance',
+        'maint.branding',
+        'maint.feed',
+        'maint.public',
+        'widget.maint-notices',
+        'widget.maint-todos',
+        'maint.database.test',
+        'maint.database.upgrade',
+        'maint.database.credentials',
+        'maint.resources.export',
+        'maint.circuits',
+        'maint.circuit-providers',
+        'maint.power',
+        'maint.power-providers',
+        'maint.plan',
+        'maint.reports',
+        'maint.subscribers',
+        'maint.native',
+        'maint.checklist',
+        'maint.templates',
+        'maint.audit',
+        'maint.items.preview',
+        'maint.items.contact',
+        'maint.items.import',
+        'maint.items.notice',
+        'maint.items.todo',
+        'maint.items.history',
+        'maint.items.confirm-delete',
+        'maint.items.destroy',
+        'maint.items.edit',
+        'maint.items.update',
+        'maint.items.store',
+        'maint.items.reopen',
+        'maint.items.complete',
+        'maint.progress.show',
+        'maint.progress.store',
+        'maint.progress.withdraw',
     ];
 
-    public static function projectInfo(): array
-    {
+    public static function projectInfo(): array {
         $package = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true, flags: JSON_THROW_ON_ERROR);
         $funding = array_column($package['funding'], 'url', 'type');
 
@@ -39,23 +81,23 @@ final class PluginProvider extends ServiceProvider {
         ];
     }
 
-    public function register(): void
-    {
+    public function register(): void {
         $this->mergeConfigFrom(__DIR__ . '/../config/maint.php', 'maint');
 
         if ($this->app->runningInConsole()) {
             $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, function ($schedule) {
-                $schedule->call(fn () => MaintenanceJobs::run(app(PluginManagerInterface::class)))
+                $schedule->call(fn() => MaintenanceJobs::run(app(PluginManagerInterface::class)))
                     ->name('maintenance-todos:tick')->everyMinute()->withoutOverlapping(10);
             });
             $this->app['events']->listen(CommandFinished::class, $this->clearStaleRouteCache(...));
         }
     }
 
-    private function clearStaleRouteCache(CommandFinished $event): void
-    {
-        if ($event->command !== 'package:discover' || $event->exitCode !== 0
-            || ! $this->app->routesAreCached() || $this->app['router']->has(self::ROUTES)) {
+    private function clearStaleRouteCache(CommandFinished $event): void {
+        if (
+            $event->command !== 'package:discover' || $event->exitCode !== 0
+            || ! $this->app->routesAreCached() || $this->app['router']->has(self::ROUTES)
+        ) {
             return;
         }
 

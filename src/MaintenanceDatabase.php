@@ -9,8 +9,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
-enum MaintenanceDatabase: string
-{
+/**
+ * Utility class for handling the maintenance database status and migrations.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+enum MaintenanceDatabase: string {
     case Ready = 'Maintenance database is up to date.';
     case Pending = 'Database upgrade required';
     case Missing = 'Open Database Settings and enter the shared plugin database login.';
@@ -47,19 +56,36 @@ enum MaintenanceDatabase: string
     private const DETAILS = '2026_12_31_000001_add_notice_details';
 
     private const COLUMNS = [
-        'id', 'kind', 'message', 'completed_at', 'created_at', 'updated_at',
+        'id',
+        'kind',
+        'message',
+        'completed_at',
+        'created_at',
+        'updated_at',
     ];
 
-    private static function migrator(): Migrator
-    {
+    /**
+     * Get the migrator instance for handling database migrations.
+     *
+     * @return Migrator
+     *
+     * @since 0.0.1
+     */
+    private static function migrator(): Migrator {
         $repository = new DatabaseMigrationRepository(app('db'), 'maint_migrations');
         $repository->setSource(self::CONNECTION);
 
         return new Migrator($repository, app('db'), app('files'), app('events'));
     }
 
-    public static function status(): self
-    {
+    /**
+     * Get the status of the maintenance database.
+     *
+     * @return self
+     *
+     * @since 0.0.1
+     */
+    public static function status(): self {
         $db = config('database.connections.' . self::CONNECTION);
         if (empty($db['database']) || ($db['driver'] !== 'sqlite' && (empty($db['username'])
             || strcasecmp($db['database'], DB::connection()->getDatabaseName()) === 0))) {
@@ -79,7 +105,8 @@ enum MaintenanceDatabase: string
             $review = in_array(self::REVIEW, $ran, true);
             $directory = in_array(self::DIRECTORY, $ran, true);
             $power = in_array(self::POWER, $ran, true);
-            if (! in_array(self::POWER, $files, true) || ($power && !$directory)
+            if (
+                ! in_array(self::POWER, $files, true) || ($power && !$directory)
                 || $schema->hasTable('maint_power_providers') !== $power
                 || $schema->hasTable('maint_power_meters') !== $power
                 || $schema->hasTable('maint_circuit_providers') !== $power
@@ -118,10 +145,19 @@ enum MaintenanceDatabase: string
                 || ! in_array(self::UPDATES, $files, true)
                 || $schema->hasTable('maint_updates') !== in_array(self::UPDATES, $ran, true)
                 || (in_array(self::UPDATES, $ran, true) && ! $schema->hasColumns('maint_updates', [
-                    'id', 'item_id', 'title', 'status', 'published', 'starts_at', 'ends_at', 'body', 'created_at',
+                    'id',
+                    'item_id',
+                    'title',
+                    'status',
+                    'published',
+                    'starts_at',
+                    'ends_at',
+                    'body',
+                    'created_at',
                 ]))
                 || $exists !== in_array(self::INITIAL, $ran, true)
-                || ($exists && ! $schema->hasColumns('maint_items', self::COLUMNS))) {
+                || ($exists && ! $schema->hasColumns('maint_items', self::COLUMNS))
+            ) {
                 return self::Inconsistent;
             }
 
@@ -131,8 +167,14 @@ enum MaintenanceDatabase: string
         }
     }
 
-    public static function upgrade(): self
-    {
+    /**
+     * Upgrade the maintenance database by running pending migrations.
+     *
+     * @return self
+     *
+     * @since 0.0.1
+     */
+    public static function upgrade(): self {
         $result = Cache::lock('maint:database-upgrade', 900)->get(function () {
             $status = self::status();
             if ($status !== self::Pending) {
@@ -142,7 +184,7 @@ enum MaintenanceDatabase: string
             if (! $migrator->repositoryExists()) {
                 $migrator->getRepository()->createRepository();
             }
-            $migrator->usingConnection(self::CONNECTION, fn () => $migrator->run([self::PATH]));
+            $migrator->usingConnection(self::CONNECTION, fn() => $migrator->run([self::PATH]));
 
             return self::status();
         });

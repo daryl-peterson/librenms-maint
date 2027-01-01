@@ -5,12 +5,20 @@ namespace DRP\Maint;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Response;
 
-final class CalendarFile
-{
-    public static function download(iterable $events): Response
-    {
+/**
+ * CalendarFile handles the generation and download of iCalendar (.ics) files for maintenance events.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class CalendarFile {
+    public static function download(iterable $events): Response {
         $zone = config('app.timezone');
-        $utc = fn ($value) => CarbonImmutable::parse($value, $zone)->utc()->format('Ymd\THis\Z');
+        $utc = fn($value) => CarbonImmutable::parse($value, $zone)->utc()->format('Ymd\THis\Z');
         $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LibreNMS Maintenance//EN', 'CALSCALE:GREGORIAN'];
         foreach ($events as $event) {
             $lines[] = 'BEGIN:VEVENT';
@@ -33,7 +41,10 @@ final class CalendarFile
             $out .= $line . "\r\n";
         }
 
-        return new Response($out, 200, ['Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="maintenance.ics"', 'Cache-Control' => 'private, no-store']);
+        return new Response($out, 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="maintenance.ics"',
+            'Cache-Control' => 'private, no-store'
+        ]);
     }
 }

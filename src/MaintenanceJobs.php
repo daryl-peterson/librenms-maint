@@ -9,16 +9,40 @@ use LibreNMS\Enum\MaintenanceBehavior;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 use LibreNMS\Util\Mail;
 
-final class MaintenanceJobs
-{
-    public static function latest(int $id): ?object
-    {
+/**
+ * Utility class for handling maintenance jobs and notifications.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class MaintenanceJobs {
+    /**
+     * Get the latest update for a maintenance item.
+     *
+     * @param int $id
+     * @return object|null
+     *
+     * @since 0.0.1
+     */
+    public static function latest(int $id): ?object {
         return DB::connection('maint')->table('maint_updates')->where('item_id', $id)
             ->where('published', true)->latest('id')->first();
     }
 
-    public static function published(int $id, bool $closing = false): void
-    {
+    /**
+     * Handle the publication of a maintenance update.
+     *
+     * @param int $id
+     * @param bool $closing
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function published(int $id, bool $closing = false): void {
         $latest = self::latest($id);
         $item = DB::connection('maint')->table('maint_items')->find($id);
         if ($closing) {
@@ -32,12 +56,28 @@ final class MaintenanceJobs
                 $event = 'update';
             }
         }
-        self::queue($item, $event === 'checking' ? 'update' : $event, $latest,
-            $closing ? $item->completed_at : (string) $latest->id);
+        self::queue(
+            $item,
+            $event === 'checking' ? 'update' : $event,
+            $latest,
+            $closing ? $item->completed_at : (string) $latest->id
+        );
     }
 
-    public static function queue(object $item, string $event, ?object $update, string $key, ?string $only = null, ?array $rules = null): void
-    {
+    /**
+     * Queue a maintenance notification for delivery.
+     *
+     * @param object $item
+     * @param string $event
+     * @param object|null $update
+     * @param string $key
+     * @param string|null $only
+     * @param array|null $rules
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function queue(object $item, string $event, ?object $update, string $key, ?string $only = null, ?array $rules = null): void {
         $rules ??= AutomationController::settings();
         foreach (['team', 'customer'] as $audience) {
             if (($only && $only !== $audience) || ! in_array($event, $rules[$audience], true)) {
@@ -56,15 +96,27 @@ final class MaintenanceJobs
                 }
                 DB::connection('maint')->table('maint_deliveries')->insertOrIgnore([
                     'token' => hash('sha256', implode('|', [$item->id, $event, $key, $audience, $target])),
-                    'item_id' => $item->id, 'event' => $event, 'audience' => $audience,
-                    'recipient' => (string) $target, 'update_id' => $update?->id, 'due_at' => now(),
+                    'item_id' => $item->id,
+                    'event' => $event,
+                    'audience' => $audience,
+                    'recipient' => (string) $target,
+                    'update_id' => $update?->id,
+                    'due_at' => now(),
                 ]);
             }
         }
     }
 
-    public static function run(PluginManagerInterface $plugins, ?callable $transport = null): void
-    {
+    /**
+     * Run the maintenance job processing.
+     *
+     * @param PluginManagerInterface $plugins
+     * @param callable|null $transport
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    public static function run(PluginManagerInterface $plugins, ?callable $transport = null): void {
         if (! $plugins->pluginEnabled(PluginProvider::NAME) || MaintenanceDatabase::status() !== MaintenanceDatabase::Ready) {
             return;
         }
@@ -110,13 +162,23 @@ final class MaintenanceJobs
         });
     }
 
-    private static function tick(object $item, array $rules): void
-    {
+    /**
+     * Process the ticking of a maintenance item based on the defined rules.
+     *
+     * @param object $item
+     * @param array $rules
+     * @return void
+     *
+     * @since 0.0.1
+     */
+    private static function tick(object $item, array $rules): void {
         $latest = self::latest($item->id);
         $now = now(config('app.timezone'))->toDateTimeString();
-        if ($rules['start'] && $item->auto_start && $latest?->status === 'scheduled'
+        if (
+            $rules['start'] && $item->auto_start && $latest?->status === 'scheduled'
             && $item->starts_at === $latest->starts_at && $item->ends_at === $latest->ends_at
-            && $latest->starts_at <= $now && $now < $latest->ends_at) {
+            && $latest->starts_at <= $now && $now < $latest->ends_at
+        ) {
             $fields = (array) $latest;
             unset($fields['id']);
             $fields['status'] = 'working';
@@ -166,8 +228,17 @@ final class MaintenanceJobs
         }
     }
 
-    private static function compose(object $delivery, array $rules, array $brand): ?array
-    {
+    /**
+     * Compose the maintenance notification for delivery.
+     *
+     * @param object $delivery
+     * @param array $rules
+     * @param array $brand
+     * @return array|null
+     *
+     * @since 0.0.1
+     */
+    private static function compose(object $delivery, array $rules, array $brand): ?array {
         $db = DB::connection('maint');
         if (! $db->table('maint_deliveries')->where('id', $delivery->id)->whereNull('sent_at')->exists()) {
             return null;
@@ -198,8 +269,10 @@ final class MaintenanceJobs
         if (in_array($delivery->event, ['hour', 'day', 'overdue'], true)) {
             $latest = self::latest($item->id);
             $now = now(config('app.timezone'))->toDateTimeString();
-            if ($item->completed_at || ($customer && $latest?->id !== $update->id)
-                || ($delivery->event === 'overdue' ? $window->ends_at >= $now : $window->starts_at <= $now)) {
+            if (
+                $item->completed_at || ($customer && $latest?->id !== $update->id)
+                || ($delivery->event === 'overdue' ? $window->ends_at >= $now : $window->starts_at <= $now)
+            ) {
                 return null;
             }
         }
@@ -208,7 +281,8 @@ final class MaintenanceJobs
             '{event}' => AutomationController::EVENTS[$delivery->event],
             '{title}' => $customer ? $update->title : ($item->title ?? ucfirst($item->kind) . ' #' . $item->id),
             '{message}' => $customer ? $update->body : $item->message,
-            '{start}' => $window->starts_at ?? '', '{end}' => $window->ends_at ? $window->ends_at . ' ' . config('app.timezone') : '',
+            '{start}' => $window->starts_at ?? '',
+            '{end}' => $window->ends_at ? $window->ends_at . ' ' . config('app.timezone') : '',
             '{url}' => $customer ? route('maint.event', $item->id) : ($item->kind === 'todo' ? route('maint.items.todo') : route('maint.progress.show', $item->id)),
         ];
         if ($delivery->event === 'completed' && $customer && $update->status !== 'completed') {

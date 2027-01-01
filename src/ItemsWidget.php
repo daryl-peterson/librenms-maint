@@ -9,16 +9,36 @@ use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 /**
- * Class ItemsWidget
+ * Utility class for handling maintenance items widget.
  *
- * @package DRP\Maint
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
  */
 abstract class ItemsWidget extends WidgetController {
     protected const string KIND = '';
 
+    /**
+     * Initialize the widget with the given plugin manager.
+     *
+     * @param PluginManagerInterface $plugins
+     *
+     * @since 0.0.1
+     */
     public function __construct(private readonly PluginManagerInterface $plugins) {
     }
 
+    /**
+     * Get the view for the widget.
+     *
+     * @param Request $request
+     * @return View|string
+     *
+     * @since 0.0.1
+     */
     public function getView(Request $request): View|string {
         Gate::authorize('plugin.admin');
         if (! $this->plugins->pluginEnabled(PluginProvider::NAME)) {
