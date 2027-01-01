@@ -14,7 +14,7 @@
     <div class="form-group col-sm-6">
         <label for="status-{{ $fieldId }}">{{ __('Status') }}</label>
         <select class="form-control" name="status" id="status-{{ $fieldId }}">
-            @foreach (\DRP\Maint\ProgressController::STATES as $key => $label)
+            @foreach (($editor && isset($editing) ? \DRP\Maint\ProgressController::LABELS : \DRP\Maint\ProgressController::STATES) as $key => $label)
                 <option value="{{ $key }}" @selected($value('status', $draft['status'] ?? $latest->status ?? 'scheduled') === $key)>{{ __($label) }}</option>
             @endforeach
         </select>

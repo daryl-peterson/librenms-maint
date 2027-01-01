@@ -64,7 +64,7 @@
                                 <div class="text-danger">{{ __('Check schedule coverage in Details') }}</div>
                             @endif
                         </td>
-                        <td>@include('maint::device')</td>
+                        <td>@include('maint::device', ['withCircuits' => true])</td>
                         <td>{{ $item->starts_at ?? '—' }}</td>
                         <td>{{ $item->ends_at ?? '—' }}</td>
                         <td>{{ $item->technician_id ? $technicians->get($item->technician_id, __('Unavailable')) : __('Unassigned') }}</td>

@@ -11,13 +11,14 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
-    public const VERSION = '0.0.13';
+    public const VERSION = '0.0.14';
 
     // Keep this list aligned with routes/web.php, including the dashboard widgets.
     private const ROUTES = [
         'maint.automation', 'maint.calendar', 'maint.event', 'maint.ics', 'maint.appearance', 'maint.branding', 'maint.feed', 'maint.public',
         'widget.maint-notices', 'widget.maint-todos',
         'maint.database.test', 'maint.database.upgrade', 'maint.database.credentials',
+        'maint.resources.export', 'maint.circuits', 'maint.circuit-providers', 'maint.power', 'maint.power-providers',
         'maint.plan', 'maint.reports', 'maint.subscribers', 'maint.native', 'maint.checklist', 'maint.templates', 'maint.audit', 'maint.items.preview', 'maint.items.contact', 'maint.items.import', 'maint.items.notice', 'maint.items.todo', 'maint.items.history',
         'maint.items.confirm-delete', 'maint.items.destroy', 'maint.items.edit',
         'maint.items.update', 'maint.items.store', 'maint.items.reopen', 'maint.items.complete',

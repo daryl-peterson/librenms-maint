@@ -65,7 +65,7 @@
                         </td>
                         <td>
                             @if ($item->device_id || isset($item->device_label))
-                                @include('maint::device')
+                                @include('maint::device', ['withCircuits' => true])
                             @else
                                 <span class="text-muted">—</span>
                             @endif

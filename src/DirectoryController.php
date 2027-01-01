@@ -1,0 +1,230 @@
+<?php
+
+namespace DRP\Maint;
+
+use App\Models\Device;
+use Illuminate\Http\{RedirectResponse, Request};
+use Illuminate\Support\Facades\{DB, Gate};
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
+
+final class DirectoryController
+{
+    public function __construct(private PluginManagerInterface $plugins)
+    {
+    }
+
+    public function circuits(Request $request): View|RedirectResponse
+    {
+        return $this->directory($request, power: false, assignments: true);
+    }
+
+    public function circuitProviders(Request $request): View|RedirectResponse
+    {
+        return $this->directory($request, power: false, assignments: false);
+    }
+
+    public function power(Request $request): View|RedirectResponse
+    {
+        return $this->directory($request, power: true, assignments: true);
+    }
+
+    public function powerProviders(Request $request): View|RedirectResponse
+    {
+        return $this->directory($request, power: true, assignments: false);
+    }
+
+    private function directory(Request $request, bool $power, bool $assignments): View|RedirectResponse
+    {
+        Workflow::authorize($this->plugins);
+        $listRoute = $power ? 'maint.power' : 'maint.circuits';
+        $providerRoute = $power ? 'maint.power-providers' : 'maint.circuit-providers';
+        $route = $assignments ? $listRoute : $providerRoute;
+        $assignmentTable = $power ? 'maint_power_meters' : 'maint_circuits';
+        $providerTable = $power ? 'maint_power_providers' : 'maint_circuit_providers';
+        $db = DB::connection('maint');
+        $table = $db->table($assignments ? $assignmentTable : $providerTable);
+
+        if ($request->isMethod('post')) {
+            $input = $request->validate(['id' => 'nullable|integer|min:1', 'action' => 'required|in:save,delete']);
+            $id = $input['id'] ?? null;
+            $delete = $input['action'] === 'delete';
+            $db->transaction(function () use ($db, $request, $assignments, $table, $id, $delete, $providerTable, $assignmentTable, $power) {
+                $kind = $assignments ? ($power ? 'power meter' : 'circuit') : ($power ? 'power provider' : 'circuit provider');
+                if ($id) {
+                    $row = (clone $table)->lockForUpdate()->find($id);
+                    abort_unless($row, 404);
+                    if ($assignments) {
+                        $this->authorizeDevice($row->device_id);
+                    }
+                    Workflow::checkRevision($request, $row);
+                }
+                if ($delete) {
+                    abort_unless($id, 404);
+                    $request->validate(['confirm' => 'accepted']);
+                    if (!$assignments && $db->table($assignmentTable)->where('provider_id', $id)->exists()) {
+                        throw ValidationException::withMessages(['provider_id' => __('Reassign or delete this provider’s linked records first.')]);
+                    }
+                    $table->delete($id);
+                    Workflow::log(null, 'Deleted ' . $kind, "#$id");
+
+                    return;
+                }
+
+                $fields = $request->validate(['notes' => 'nullable|string|max:8000'] + ($assignments ? [
+                    'reference' => 'required|string|max:160',
+                    'provider_id' => 'required|integer|min:1',
+                    'device_id' => 'nullable|integer|min:1',
+                ] : [
+                    'name' => 'required|string|max:160',
+                    'phones' => 'nullable|string|max:2000',
+                    'website' => 'nullable|url:http,https|max:2048',
+                ]));
+                $unique = clone $table;
+                $key = $assignments ? 'reference' : 'name';
+                $fields[$key] = trim($fields[$key]);
+                if ($assignments) {
+                    $fields['device_id'] ??= null;
+                    if ($fields['device_id']) {
+                        $device = Device::find($fields['device_id']);
+                        if (!$device || Gate::denies('view', $device)) {
+                            throw ValidationException::withMessages(['device_id' => __('Choose an available device.')]);
+                        }
+                    }
+                    if (!$db->table($providerTable)->lockForUpdate()->find($fields['provider_id'])) {
+                        throw ValidationException::withMessages(['provider_id' => __('Choose an available provider.')]);
+                    }
+                    $unique->where('provider_id', $fields['provider_id']);
+                }
+                if ($id) {
+                    $unique->where('id', '<>', $id);
+                }
+                if ($unique->where($key, $fields[$key])->exists()) {
+                    throw ValidationException::withMessages([$key => $assignments
+                        ? __('This ID already exists for this provider.') : __('This provider already exists.')]);
+                }
+                $fields['updated_at'] = now();
+                if ($id) {
+                    $table->where('id', $id)->update($fields);
+                    Workflow::log(null, 'Updated ' . $kind, "#$id");
+                } else {
+                    $newId = $table->insertGetId($fields + ['created_at' => now()]);
+                    Workflow::log(null, 'Added ' . $kind, "#$newId");
+                }
+            });
+
+            return redirect()->route($route)->with('maint_directory', $delete ? __('Record deleted.') : __('Changes saved.'));
+        }
+
+        $filters = $request->validate([
+            'view' => 'integer|min:1', 'edit' => 'integer|min:1', 'provider' => 'nullable|integer|min:1',
+            'device' => 'nullable|integer|min:1', 'search' => 'nullable|string|max:160',
+        ]);
+        $providers = $db->table($providerTable)->orderBy('name')->get()->keyBy('id');
+        $listLabel = $power ? __('Power meters') : __('Circuits');
+        $providerLabel = $power ? __('Power providers') : __('Circuit providers');
+        $base = compact('route', 'assignments', 'providers', 'filters', 'power', 'listRoute', 'providerRoute', 'listLabel', 'providerLabel');
+        if (isset($filters['view'])) {
+            $row = $table->find($filters['view']);
+            abort_unless($row, 404);
+            $device = $assignments ? $this->authorizeDevice($row->device_id) : null;
+            $provider = $assignments ? $providers->get($row->provider_id) : $row;
+            abort_unless($provider, 404);
+            unset($filters['view']);
+
+            return view('maint::directory-view', compact('row', 'device', 'provider', 'filters') + $base);
+        }
+        if ($request->hasAny(['add', 'edit'])) {
+            $row = isset($filters['edit']) ? $table->find($filters['edit']) : null;
+            abort_if(isset($filters['edit']) && !$row, 404);
+            $device = null;
+            if ($assignments) {
+                $this->authorizeDevice($row->device_id ?? null);
+                $selected = $request->old('device_id', $row ? $row->device_id : ($filters['device'] ?? null));
+                if (is_numeric($selected)) {
+                    $device = $this->authorizeDevice((int) $selected);
+                }
+            }
+
+            return view('maint::directory-form', $base + compact('row', 'device'));
+        }
+
+        $filterDevice = null;
+        if ($assignments) {
+            if (!empty($filters['provider'])) {
+                $table->where('provider_id', $filters['provider']);
+            }
+            if (!empty($filters['device'])) {
+                $filterDevice = $this->authorizeDevice((int) $filters['device']);
+                $table->where('device_id', $filters['device']);
+            }
+            [$rows, $devices] = $this->visibleAssignments($table);
+        } else {
+            $rows = $providers;
+            $devices = collect();
+        }
+        $search = trim($filters['search'] ?? '');
+        if ($search !== '') {
+            $rows = $rows->filter(function ($row) use ($assignments, $providers, $devices, $search) {
+                $provider = $assignments ? $providers->get($row->provider_id) : $row;
+                $text = implode(' ', [$row->reference ?? '', $devices->get($row->device_id ?? 0),
+                    $provider->name, $provider->phones, $provider->website, $provider->notes, $row->notes]);
+
+                return mb_stripos($text, $search) !== false;
+            });
+        }
+
+        return view('maint::directory', $base + compact('rows', 'devices', 'filterDevice'));
+    }
+
+    private function visibleAssignments(\Illuminate\Database\Query\Builder $table): array
+    {
+        $rows = $table->orderBy('reference')->get();
+        $devices = ItemDevices::visibleNames($rows);
+        // Keep orphaned assignments editable after LibreNMS removes a device.
+        $unknown = $rows->pluck('device_id')->filter()->unique()->diff($devices->keys());
+        if ($unknown->isNotEmpty()) {
+            $hidden = Device::whereKey($unknown->values()->all())->pluck('device_id');
+            $rows = $rows->reject(fn ($row) => $hidden->contains($row->device_id));
+        }
+
+        return [$rows, $devices];
+    }
+
+    public function export(): \Illuminate\Http\Response
+    {
+        Workflow::authorize($this->plugins);
+        $db = DB::connection('maint');
+        $generated = now(config('app.timezone'));
+        $sections = [];
+        foreach (['circuits' => 'circuit', 'power_meters' => 'power'] as $table => $type) {
+            [$rows, $devices] = $this->visibleAssignments($db->table('maint_' . $table));
+            $providers = $db->table('maint_' . $type . '_providers')->orderBy('name')->get();
+            $sections[$type] = [
+                'title' => $type === 'power' ? __('Power meters') : __('Circuits'),
+                'identifier' => $type === 'power' ? __('Meter ID') : __('Circuit ID'),
+                'providers' => $providers,
+                'assignments' => $rows->groupBy('provider_id'),
+                'devices' => $devices,
+            ];
+        }
+        $html = view('maint::emergency', compact('sections', 'generated'))->render();
+        $filename = 'maintenance-resources-' . $generated->format('Y-m-d-His') . '.html';
+
+        return new \Illuminate\Http\Response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function authorizeDevice(?int $id): ?Device
+    {
+        $device = $id ? Device::find($id) : null;
+        abort_if($device && Gate::denies('view', $device), 403);
+
+        return $device;
+    }
+}

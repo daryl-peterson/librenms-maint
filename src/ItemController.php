@@ -134,6 +134,15 @@ final class ItemController
         if (!$item) {
             $this->newNoticeTasks($request, $fields);
         }
+        if ($request->input('status') === 'completed') {
+            Workflow::checkClose($id, $request);
+            if ($request->boolean('close_private')) {
+                return new \Illuminate\Http\Response('', 200, [
+                    'Cache-Control' => 'private, no-store',
+                    'X-Maint-Preview' => NoticePublication::issue($request, $item),
+                ]);
+            }
+        }
         if ($item) {
             PlanController::checkPublication($item, $fields);
         }
@@ -213,6 +222,8 @@ final class ItemController
             'databaseStatus' => MaintenanceDatabase::Ready,
             'move' => $move,
             'editing' => $item,
+            'remaining' => $item->kind === 'notice'
+                ? $this->items()->where('parent_id', $id)->whereNull('completed_at')->count() : 0,
             'latest' => $latest,
             'revision' => Workflow::revision($item, $latest),
             'notices' => $item->kind === 'todo' ? Workflow::noticeChoices(array_filter([$item->parent_id])) : collect(),
@@ -235,6 +246,11 @@ final class ItemController
             abort_unless($item, 404);
             Workflow::checkRevision($request, $item, $item->kind === 'notice' ? MaintenanceJobs::latest($id) : null);
             $fields = $this->validatedFields($request, $item->kind);
+            $closing = $item->kind === 'notice' && $request->input('status') === 'completed';
+            if ($closing) {
+                $request->validate(['publish_token' => 'required|string']);
+                Workflow::checkClose($id, $request);
+            }
             $publication = $item->kind === 'notice' ? NoticePublication::confirm($request, $item, $fields) : null;
             if ($publication) {
                 PlanController::checkPublication($item, $fields);
@@ -261,17 +277,34 @@ final class ItemController
             }
             $after = (clone $query)->first();
             Workflow::logParentChange($id, $item->parent_id, $after->parent_id);
-            if (Planning::team($item) !== Planning::team($after)) {
+            if (!$closing && Planning::team($item) !== Planning::team($after)) {
                 MaintenanceJobs::queue($after, 'assigned', null, (string) now()->getTimestampMs(), 'team');
             }
             Workflow::log($id, 'Edited ' . $item->kind, implode(', ', $changes));
 
+            if ($closing) {
+                $query->update(['completed_at' => now()]);
+                if (!$publication) {
+                    Planning::removePending($id);
+                    Workflow::log($id, 'Closed without publishing');
+                    MaintenanceJobs::queue($after, 'completed', null, (string) now()->getTimestampMs(), 'team');
+                }
+            }
             if ($publication) {
                 NoticePublication::publish($id, $publication);
+            }
+            if ($closing) {
+                NativeController::endOnClose($id, $request, $this->plugins);
+
+                return $item->schedule_id ? 'native' : 'history';
             }
 
             return $item->kind;
         });
+
+        if ($kind === 'native') {
+            return redirect()->route('maint.native', $id);
+        }
 
         return $this->afterSave($request, $kind);
     }
@@ -357,7 +390,14 @@ final class ItemController
             $fields += Planning::fields($request, $notice);
         }
 
-        if ($notice && $request->boolean('customer_editor') && !$request->has('publish_token')) {
+        if ($request->boolean('close_private') && $request->input('status') !== 'completed') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => __('Select Completed to close a notice.')]);
+        }
+        if ($request->input('status') === 'completed') {
+            if ($kind !== 'notice' || !$request->boolean('customer_editor')) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['status' => __('Only existing notices can be closed.')]);
+            }
+        } elseif ($notice && $request->boolean('customer_editor') && !$request->has('publish_token')) {
             $fields['draft'] = json_encode(NoticePublication::customerFields($request, true), JSON_THROW_ON_ERROR);
         }
 

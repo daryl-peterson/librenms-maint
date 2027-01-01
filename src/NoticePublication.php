@@ -12,13 +12,13 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
 final class NoticePublication
 {
-    public static function customerFields(Request $request, bool $draft = false): array
+    public static function customerFields(Request $request, bool $draft = false, bool $closing = false): array
     {
         $fields = $request->validate([
             'body' => ($draft ? 'nullable' : 'required') . '|string|max:2000',
             'restoration_at' => 'nullable|date_format:Y-m-d\TH:i|after:starts_at',
             'impact' => 'nullable|string|in:' . implode(',', array_keys(ProgressController::IMPACTS)),
-            'status' => 'required|in:' . implode(',', array_keys(ProgressController::STATES)),
+            'status' => 'required|in:' . implode(',', array_keys($closing ? ProgressController::LABELS : ProgressController::STATES)),
         ]);
         if (!$draft && !empty($fields['restoration_at'])) {
             $fields['restoration_at'] = str_replace('T', ' ', $fields['restoration_at']) . ':00';
@@ -46,7 +46,7 @@ final class NoticePublication
     // Explicit allowlist: never pass the internal description, targets or recipients to the public view.
     public static function editorFields(Request $request, array $notice): array
     {
-        return self::customerFields($request) + array_intersect_key($notice,
+        return self::customerFields($request, false, $request->input('status') === 'completed') + array_intersect_key($notice,
             array_flip(['title', 'service', 'area', 'starts_at', 'ends_at']));
     }
 
@@ -83,6 +83,9 @@ final class NoticePublication
             throw ValidationException::withMessages([
                 'publish_token' => __('The notice or preview changed, expired or was already used. Review a new preview before publishing.'),
             ]);
+        }
+        if ($request->boolean('close_private')) {
+            return null;
         }
         $fields['draft'] = null;
 

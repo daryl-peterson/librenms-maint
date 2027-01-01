@@ -5,6 +5,11 @@ use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'can:plugin.admin'])->prefix('maint')->name('maint.')->group(function (): void {
+    Route::match(['get', 'post'], 'circuits', [\DRP\Maint\DirectoryController::class, 'circuits'])->name('circuits');
+    Route::match(['get', 'post'], 'circuits/providers', [\DRP\Maint\DirectoryController::class, 'circuitProviders'])->name('circuit-providers');
+    Route::match(['get', 'post'], 'power', [\DRP\Maint\DirectoryController::class, 'power'])->name('power');
+    Route::match(['get', 'post'], 'power/providers', [\DRP\Maint\DirectoryController::class, 'powerProviders'])->name('power-providers');
+    Route::get('resources/export', [\DRP\Maint\DirectoryController::class, 'export'])->name('resources.export');
     Route::get('reports', \DRP\Maint\ReportController::class)->name('reports');
     Route::match(['get', 'post'], 'subscribers', \DRP\Maint\SubscriberController::class)->name('subscribers');
     Route::post('items/{id}/plan', \DRP\Maint\PlanController::class)->whereNumber('id')->name('plan');

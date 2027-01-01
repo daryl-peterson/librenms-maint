@@ -21,6 +21,7 @@ final class PluginTest extends TestCase
     private PluginManagerInterface $plugins;
     private User $user;
     private bool $allowed = true;
+    private ?int $restrictedDevice = null;
 
     protected function setUp(): void
     {
@@ -52,7 +53,8 @@ final class PluginTest extends TestCase
         }
         $this->user = new User(['username' => 'Operator']);
         $app->instance(GateContract::class, new \Illuminate\Auth\Access\Gate($app, fn () => $this->user));
-        Gate::before(fn () => $this->allowed);
+        Gate::before(fn ($user, $ability, $args) => $this->allowed && !($ability === 'view'
+            && $this->restrictedDevice !== null && ($args[0]->device_id ?? null) === $this->restrictedDevice));
         $this->plugins = $this->createStub(PluginManagerInterface::class);
         $this->plugins->method('pluginEnabled')->willReturn(true);
         $app->instance(PluginManagerInterface::class, $this->plugins);
@@ -126,8 +128,16 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $page = $this->renderPage();
         self::assertStringNotContainsString('<form', $page);
-        self::assertMatchesRegularExpression('/>Plugin<.*>Notices<.*>To-Dos<.*>Calendar<.*>History<.*>Audit<.*>Branding<.*>Notifications<.*>Settings<.*>Templates</s', $page);
-        self::assertStringContainsString('More', $page);
+        self::assertMatchesRegularExpression('/>Plugin<.*>Notices<.*>To-Dos<.*>Calendar<.*>History<.*Resources.*>Circuits<.*>Power<.*fa-cog.*>Audit Log<.*>Branding<.*>Database<.*>Notifications<.*>Reports<.*>Subscriptions<.*>Templates</s', $page);
+        self::assertSame(2, substr_count($page, 'data-toggle="dropdown"'));
+        self::assertStringContainsString('title="Settings" aria-label="Settings"', $page);
+        foreach (['circuits' => 'Circuits', 'power-providers' => 'Power', 'automation' => 'Notifications'] as $route => $label) {
+            $nav = explode('</nav>', $this->workflowRequest($route)->render())[0];
+            self::assertSame(1, substr_count($nav, 'aria-current="page"'));
+            self::assertMatchesRegularExpression('~aria-current="page"\s*>' . $label . '</a>~', $nav);
+            self::assertStringContainsString('dropdown-toggle pagemenu-selected', $nav);
+            self::assertStringNotContainsString('/providers', $nav);
+        }
         $add = $this->workflowRequest('items.notice', 'GET', ['add' => 1])->render();
         self::assertStringContainsString('Save and Publish', $add);
         self::assertStringContainsString('Internal Maintenance Description (Required)', $add);
@@ -170,6 +180,9 @@ final class PluginTest extends TestCase
         $html = $this->renderItems('notice');
         self::assertStringContainsString('edge.example', $html);
         self::assertStringContainsString('/device/17', $html);
+        foreach ([$html, $this->renderItems('todo')] as $page) {
+            self::assertStringContainsString(route('maint.circuits', ['device' => 17]), $page);
+        }
         DB::table('devices')->delete();
         self::assertStringContainsString('Device unavailable', $this->renderItems('todo'));
         $this->expectException(\Illuminate\Validation\ValidationException::class);
@@ -422,6 +435,72 @@ final class PluginTest extends TestCase
         $this->workflowRequest('items.update', 'PATCH', $form + ['publish_token' => $preview->headers->get('X-Maint-Preview')], 1);
         self::assertStringContainsString('New planned interruption', $this->customerPage()->getContent());
         self::assertSame(2, $db->table('maint_updates')->where('published', true)->count());
+    }
+
+    public function testEditorCompletionRequiresReviewAndChecklistConsent(): void
+    {
+        $this->planSetup();
+        $form = self::WINDOW + ['title' => 'Network', 'message' => 'Internal', 'customer_editor' => 1,
+            'body' => 'All service restored', 'status' => 'completed', 'close_private' => '0'];
+        $this->workflowRequest('items.store', 'POST', self::WINDOW + [
+            'kind' => 'notice', 'title' => 'Work', 'message' => 'Private', 'tasks' => 'Inspect router',
+        ]);
+        $edit = $this->workflowRequest('items.edit', 'GET', [], 1)->render();
+        foreach (['value="completed"', 'name="close_unfinished"', 'Close without publishing'] as $label) {
+            self::assertStringContainsString($label, $edit);
+        }
+        self::assertStringNotContainsString('value="completed"', $this->workflowRequest('items.notice', 'GET', ['add' => 1])->render());
+        foreach (['items.preview' => 'close_unfinished', 'items.update' => 'publish_token'] as $route => $key) {
+            try {
+                $this->workflowRequest($route, $route === 'items.update' ? 'PATCH' : 'POST', $form, 1);
+                self::fail('Unconfirmed completion');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                self::assertArrayHasKey($key, $e->errors());
+            }
+        }
+        $form['close_unfinished'] = 1;
+        $review = $this->workflowRequest('items.preview', 'POST', $form, 1);
+        self::assertStringContainsString('All service restored', $review->getContent());
+        self::assertStringContainsString('Completed', $review->getContent());
+        $db = DB::connection('maint');
+        self::assertNull($db->table('maint_items')->find(1)->completed_at);
+        self::assertSame(0, $db->table('maint_updates')->count());
+        $form['publish_token'] = $review->headers->get('X-Maint-Preview');
+        $result = $this->workflowRequest('items.update', 'PATCH', $form, 1);
+        self::assertSame(route('maint.items.history'), $result->getTargetUrl());
+        self::assertNotNull($db->table('maint_items')->find(1)->completed_at);
+        self::assertNull($db->table('maint_items')->find(2)->completed_at);
+        self::assertSame('completed', \DRP\Maint\MaintenanceJobs::latest(1)->status);
+        self::assertStringContainsString('All service restored', $this->customerPage()->getContent());
+    }
+
+    public function testPrivateEditorCloseIsBoundToPreviewAndSuppressesCustomerMail(): void
+    {
+        $this->planSetup();
+        $this->saveRules(['customer' => ['scheduled', 'completed']]);
+        $form = self::WINDOW + ['title' => 'Fiber', 'message' => 'Internal', 'recipients' => 'one@example.net'];
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'notice'] + $form);
+        $this->workflowRequest('progress.store', 'POST', self::WINDOW + [
+            'audience' => 'public', 'status' => 'scheduled', 'body' => 'Earlier public update',
+        ], 1);
+        $db = DB::connection('maint');
+        self::assertSame(1, $db->table('maint_deliveries')->count());
+        $form += ['customer_editor' => 1, 'status' => 'completed', 'body' => '', 'close_private' => '1'];
+        $preview = fn () => $this->workflowRequest('items.preview', 'POST', $form, 1);
+        $review = $preview();
+        self::assertSame('', $review->getContent());
+        try {
+            $this->workflowRequest('items.update', 'PATCH', ['close_private' => '0', 'body' => 'Changed',
+                'publish_token' => $review->headers->get('X-Maint-Preview')] + $form, 1);
+            self::fail('Changed closure action accepted');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('publish_token', $e->errors());
+        }
+        $this->workflowRequest('items.update', 'PATCH', ['publish_token' => $preview()->headers->get('X-Maint-Preview')] + $form, 1);
+        self::assertNotNull($db->table('maint_items')->find(1)->completed_at);
+        self::assertSame(1, $db->table('maint_updates')->count());
+        self::assertSame(0, $db->table('maint_deliveries')->count());
+        self::assertSame('completed', $this->workflowRequest('feed')->getData(true)['notices'][0]['status']);
     }
 
     public function testNoticeEditorRejectsChangedAndReusedPreviews(): void
@@ -1523,6 +1602,220 @@ final class PluginTest extends TestCase
         $this->workflowRequest('progress.withdraw', 'POST', [], 1);
         self::assertSame(404, $this->workflowRequest('ics', 'GET', [], 1)->status());
         self::assertSame(404, $this->workflowRequest('event', 'GET', [], 1)->status());
+    }
+
+    public function testProviderDirectoryAndCircuitAssignments(): void
+    {
+        $this->nativeFixture();
+        $db = DB::connection('maint');
+        $revision = fn ($table) => \DRP\Maint\Workflow::revision($db->table('maint_' . $table)->find(1));
+        $provider = ['action' => 'save', 'name' => 'Transit Co', 'website' => 'https://example.net/support',
+            'phones' => "NOC 555-0100\nBilling 555-0101", 'notes' => '<private>'];
+        self::assertStringContainsString('Provider name', $this->workflowRequest('circuit-providers', 'GET', ['add' => 1])->render());
+        $this->workflowRequest('circuit-providers', 'POST', $provider);
+        $this->workflowRequest('circuit-providers', 'POST', ['id' => 1, 'revision' => $revision('circuit_providers'), 'name' => 'Transit Inc'] + $provider);
+        $list = $this->workflowRequest('circuit-providers')->render();
+        foreach (['Transit Inc', 'NOC 555-0100', 'Billing 555-0101'] as $text) {
+            self::assertStringContainsString($text, $list);
+        }
+        $form = $this->workflowRequest('circuits', 'GET', ['add' => 1, 'provider' => 1, 'device' => 17])->render();
+        self::assertStringContainsString('edge', $form);
+        $circuit = ['action' => 'save', 'reference' => 'WAN-01', 'provider_id' => 1, 'device_id' => 17, 'notes' => 'Blue handoff'];
+        $this->workflowRequest('circuits', 'POST', $circuit);
+        $this->workflowRequest('circuits', 'POST', ['reference' => 'WAN-02'] + $circuit);
+        $html = $this->workflowRequest('circuits', 'GET', ['device' => 17, 'provider' => 1])->render();
+        foreach (['WAN-01', 'WAN-02', 'NOC 555-0100', 'edge'] as $text) {
+            self::assertStringContainsString($text, $html);
+        }
+        self::assertCount(1, $this->workflowRequest('circuits', 'GET', ['search' => 'wan-02'])->getData()['rows']);
+        $editor = $this->workflowRequest('circuits', 'GET', ['edit' => 1])->render();
+        foreach (['Blue handoff', 'https://example.net/support', '&lt;private&gt;'] as $detail) {
+            self::assertStringNotContainsString($detail, $html);
+            self::assertStringNotContainsString($detail, $list);
+            self::assertStringContainsString($detail, $editor);
+        }
+        self::assertStringContainsString('Delete circuit', $editor);
+        self::assertStringContainsString('Circuit notes', $editor);
+        $edit = ['id' => 1, 'revision' => $revision('circuits'), 'device_id' => 18] + $circuit;
+        $this->workflowRequest('circuits', 'POST', $edit);
+        self::assertSame(18, $db->table('maint_circuits')->find(1)->device_id);
+        $delete = ['action' => 'delete', 'id' => 1, 'confirm' => 1];
+        foreach ([
+            ['circuit-providers', ['website' => 'javascript:alert(1)'] + $provider, 'website'],
+            ['circuit-providers', $delete + ['revision' => $revision('circuit_providers')], 'provider_id'],
+            ['circuits', $edit, 'revision'],
+            ['circuits', $circuit, 'reference'],
+            ['circuits', ['device_id' => 99] + $circuit, 'device_id'],
+            ['circuits', ['provider_id' => 99] + $circuit, 'provider_id'],
+        ] as [$route, $fields, $key]) {
+            try {
+                $this->workflowRequest($route, 'POST', $fields);
+                self::fail('Expected rejection for ' . $key);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                self::assertArrayHasKey($key, $e->errors());
+            }
+        }
+        $this->workflowRequest('circuits', 'POST', ['revision' => $revision('circuits'), 'device_id' => null] + $edit);
+        self::assertNull($db->table('maint_circuits')->find(1)->device_id);
+        $this->workflowRequest('circuits', 'POST', $delete + ['revision' => $revision('circuits')]);
+        $this->workflowRequest('circuits', 'POST', ['id' => 2, 'revision' => \DRP\Maint\Workflow::revision($db->table('maint_circuits')->find(2))] + $delete);
+        $this->workflowRequest('circuit-providers', 'POST', $delete + ['revision' => $revision('circuit_providers')]);
+        self::assertSame(0, $db->table('maint_circuit_providers')->count());
+    }
+
+    public function testPowerAndCircuitDirectoriesAreSeparate(): void
+    {
+        $this->nativeFixture();
+        $db = DB::connection('maint');
+        $this->workflowRequest('circuit-providers', 'POST', ['action' => 'save', 'name' => 'Fiber Co']);
+        $this->workflowRequest('power-providers', 'POST', [
+            'action' => 'save', 'name' => 'Electric Co', 'phones' => "Outage 555-0123\nOffice 555-0145",
+            'website' => 'https://power.example/outages', 'notes' => 'Account support',
+        ]);
+        $data = ['action' => 'save', 'reference' => '00123', 'provider_id' => 1, 'device_id' => 17];
+        $this->workflowRequest('circuits', 'POST', $data);
+        $this->workflowRequest('power', 'POST', $data + ['notes' => 'Panel B']);
+        $power = $this->workflowRequest('power', 'GET', ['device' => 17])->render();
+        foreach (['Meter ID', '00123', 'Electric Co', 'Outage 555-0123', 'Office 555-0145', 'edge',
+            '/maint/power/providers'] as $text) {
+            self::assertStringContainsString($text, $power);
+        }
+        self::assertStringNotContainsString('Fiber Co', $power);
+        $circuits = $this->workflowRequest('circuits')->render();
+        self::assertStringContainsString('/maint/circuits/providers', $circuits);
+        self::assertStringNotContainsString('Electric Co', $circuits);
+        $menu = explode('</nav>', $circuits)[0];
+        self::assertStringNotContainsString('/providers', $menu);
+        self::assertStringContainsString('/maint/power', $menu);
+        $editor = $this->workflowRequest('power', 'GET', ['edit' => 1])->render();
+        self::assertStringContainsString('Edit power meter', $editor);
+        self::assertStringContainsString('Meter notes', $editor);
+        self::assertStringContainsString('Provider notes', $editor);
+        foreach (['https://power.example/outages', 'Panel B', 'Account support'] as $detail) {
+            self::assertStringNotContainsString($detail, $power);
+            self::assertStringNotContainsString($detail, $this->workflowRequest('power-providers')->render());
+            self::assertStringContainsString($detail, $editor);
+        }
+        self::assertStringContainsString('Add power provider', $this->workflowRequest('power-providers', 'GET', ['add' => 1])->render());
+        self::assertStringContainsString('Add power meter', $this->workflowRequest('power-providers')->render());
+        $meter = $db->table('maint_power_meters')->find(1);
+        $this->workflowRequest('power', 'POST', ['id' => 1, 'device_id' => 18, 'notes' => 'Panel A',
+            'revision' => \DRP\Maint\Workflow::revision($meter)] + $data);
+        self::assertSame('Panel A', $db->table('maint_power_meters')->find(1)->notes);
+        self::assertSame('Account support', $db->table('maint_power_providers')->find(1)->notes);
+        self::assertSame(18, $db->table('maint_power_meters')->find(1)->device_id);
+        self::assertSame(17, $db->table('maint_circuits')->find(1)->device_id);
+        self::assertStringNotContainsString('Electric Co', $this->workflowRequest('feed')->getContent());
+    }
+
+    public function testReadOnlyDirectoryDetails(): void
+    {
+        $this->nativeFixture();
+        foreach (['circuits' => 'circuit-providers', 'power' => 'power-providers'] as $route => $providers) {
+            $this->workflowRequest($providers, 'POST', ['action' => 'save', 'name' => 'Utility',
+                'phones' => 'NOC 555-1111', 'website' => 'https://example.org/help', 'notes' => 'Provider <notes>']);
+            $this->workflowRequest($route, 'POST', ['action' => 'save', 'reference' => 'ID-123', 'provider_id' => 1,
+                'device_id' => 17, 'notes' => 'Local <notes>']);
+            foreach ([$providers, $route] as $page) {
+                $list = $this->workflowRequest($page)->render();
+                self::assertStringContainsString('fa-eye', $list);
+                $html = $this->workflowRequest($page, 'GET', ['view' => 1, 'search' => 'Utility'])->render();
+                foreach (['Utility', 'NOC 555-1111', 'https://example.org/help', 'Provider &lt;notes&gt;', 'search=Utility'] as $text) {
+                    self::assertStringContainsString($text, $html);
+                }
+                self::assertStringNotContainsString('<form', $html);
+                self::assertStringNotContainsString('<textarea', $html);
+                if ($page === $route) {
+                    foreach (['edge', 'ID-123', 'Local &lt;notes&gt;', $route === 'power' ? 'Meter notes' : 'Circuit notes'] as $text) {
+                        self::assertStringContainsString($text, $html);
+                    }
+                }
+            }
+            $this->restrictedDevice = 17;
+            try {
+                $this->workflowRequest($route, 'GET', ['view' => 1]);
+                self::fail('Viewed restricted assignment');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                self::assertSame(403, $e->getStatusCode());
+            }
+            $this->restrictedDevice = null;
+        }
+    }
+
+    public function testEmergencyResourceDownload(): void
+    {
+        $this->nativeFixture();
+        self::assertStringContainsString('Emergency export', $this->renderPage());
+        foreach (['circuits' => 'circuit-providers', 'power' => 'power-providers'] as $route => $directory) {
+            $this->workflowRequest($directory, 'POST', ['action' => 'save', 'name' => 'Support '.$route,
+                'phones' => "Emergency 555-0145\nBilling 555-0146", 'website' => 'https://example.net/help',
+                'notes' => 'Provider <script>alert(1)</script>']);
+            $this->workflowRequest($directory, 'POST', ['action' => 'save', 'name' => 'Spare '.$route]);
+            foreach ([17 => 'Visible', 18 => 'Restricted', 0 => 'Unassigned'] as $id => $label) {
+                $this->workflowRequest($route, 'POST', ['action' => 'save', 'reference' => "$label-$route-001",
+                    'provider_id' => 1, 'device_id' => $id ?: null, 'notes' => "$label notes"]);
+            }
+        }
+        $this->restrictedDevice = 18;
+        $file = $this->workflowRequest('resources.export');
+        self::assertMatchesRegularExpression('/^attachment; filename="maintenance-resources-.*\.html"$/', $file->headers->get('Content-Disposition'));
+        self::assertStringContainsString('no-store', $file->headers->get('Cache-Control'));
+        $html = $file->getContent();
+        foreach (['Visible-circuits-001', 'Visible-power-001', 'Spare power', 'Spare circuits', 'edge',
+            'Unassigned-power-001', 'Emergency 555-0145', 'Billing 555-0146', 'https://example.net/help',
+            '&lt;script&gt;', 'Visible notes', '@media print', 'Private copy'] as $text) {
+            self::assertStringContainsString($text, $html);
+        }
+        foreach (['Restricted', '<script', '<link', '<img', 'src=', '<form', 'href="http'] as $text) {
+            self::assertStringNotContainsString($text, $html);
+        }
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $this->workflowRequest('resources.export');
+    }
+
+    public function testPowerUpgradeRetainsCircuitLinks(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $db = DB::connection('maint');
+        $name = '2027_01_01_000003_add_power_directory';
+        (require MaintenanceDatabase::PATH . '/' . $name . '.php')->down();
+        $db->table('maint_migrations')->where('migration', $name)->delete();
+        $db->table('maint_providers')->insert(['id' => 7, 'name' => 'Carrier']);
+        $db->table('maint_circuits')->insert(['provider_id' => 7, 'reference' => 'Edge 1']);
+        self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
+        self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
+        self::assertSame('Carrier', $db->table('maint_circuit_providers')->find(7)->name);
+        self::assertSame(7, $db->table('maint_circuits')->value('provider_id'));
+        self::assertSame(0, $db->table('maint_power_providers')->count());
+    }
+
+    public function testRestrictedDevicesAndPrivateDirectory(): void
+    {
+        $this->nativeFixture();
+        $this->workflowRequest('circuit-providers', 'POST', ['action' => 'save', 'name' => 'Private carrier']);
+        $circuit = ['action' => 'save', 'reference' => 'Sensitive ID', 'provider_id' => 1, 'device_id' => 17];
+        $this->workflowRequest('circuits', 'POST', $circuit);
+        $this->restrictedDevice = 17;
+        self::assertStringNotContainsString('Sensitive ID', $this->workflowRequest('circuits')->render());
+        try {
+            $this->workflowRequest('circuits', 'GET', ['edit' => 1]);
+            self::fail('Editing hidden circuit');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            self::assertSame(403, $e->getStatusCode());
+        }
+        try {
+            $this->workflowRequest('circuits', 'POST', ['reference' => 'New'] + $circuit);
+            self::fail('Assigned restricted device');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            self::assertArrayHasKey('device_id', $e->errors());
+        }
+        $this->restrictedDevice = null;
+        DB::table('devices')->where('device_id', 17)->delete();
+        self::assertStringContainsString('Device unavailable', $this->workflowRequest('circuits')->render());
+        $this->allowed = false;
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $this->workflowRequest('circuit-providers');
     }
 
     public function testSeriesCalendarAndApproval(): void

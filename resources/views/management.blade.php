@@ -134,15 +134,25 @@
                         @if ($kind === 'notice')
                             <fieldset style="margin-top:20px">
                                 <legend class="h4">{{ __('Customer update') }}</legend>
-                                <p class="help-block">{{ __('Use Save changes to keep this draft private. Save and Publish opens a preview for your review.') }}</p>
+                                <p id="maint-save-help" class="help-block">{{ __('Use Save changes to keep this draft private. Save and Publish opens a preview for your review.') }}</p>
                                 <input type="hidden" name="customer_editor" value="1">
                                 @php($draft = json_decode($editing->draft ?? $template->draft ?? '{}', true) ?? [])
                                 @php($value = fn ($key, $default) => old($key, $default))
                                 @include('maint::customer-fields', ['editor' => true, 'fieldId' => 'editor'])
                             </fieldset>
-                            <button type="submit" class="btn btn-default btn-sm" style="margin-top:8px" title="{{ __('Save changes') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save changes') }}</button>
+                            @isset($editing)
+                                <fieldset id="maint-closing" hidden disabled>
+                                    <input type="hidden" name="close_private" value="0">
+                                    <p class="help-block">{{ __('Closing moves this notice to History. Review the final impact and replace any previous message before publishing.') }}</p>
+                                    @include('maint::close-warning', ['item' => (object) ['remaining' => $remaining, 'schedule_id' => $editing->schedule_id]])
+                                </fieldset>
+                            @endisset
+                            <button id="maint-save" type="submit" class="btn btn-default btn-sm" style="margin-top:8px" title="{{ __('Save changes') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save changes') }}</button>
                             <button type="button" id="maint-preview" class="btn btn-primary btn-sm" style="margin-top:8px"
                                     data-url="{{ route('maint.items.preview', $editing->id ?? []) }}" aria-haspopup="dialog">{{ __('Save and Publish') }}</button>
+                            @isset($editing)
+                                <button type="button" id="maint-private" class="btn btn-default btn-sm" style="margin-top:8px" aria-haspopup="dialog" hidden>{{ __('Close without publishing') }}</button>
+                            @endisset
                             <p id="maint-preview-error" class="text-danger" role="alert" hidden></p>
                         @else
                             <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : __('Add to-do') }}</button>

@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.13
+# LibreNMS Maintenance v0.0.14
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,9 +8,15 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
+## New in v0.0.14
+
+[Release notes](releases/v0.0.14.md) · Manage circuits, power meters and provider contacts under **Resources**. Download an [offline emergency copy](#emergency-offline-copy). Select **Completed** in the notice editor to close with or without publishing a final message.
+
+**Two migrations are required when upgrading from v0.0.13.** Back up both databases, update the plugin, then run **Settings → Database → Run Database Upgrade** and **Test Migrations**.
+
 ## New in v0.0.13
 
-[Release notes](releases/v0.0.13.md) · **One database upgrade is required.** Back up the LibreNMS and plugin databases before updating. Open **More → Settings → Run Database Upgrade** and confirm with **Test Migrations**. The public page and JSON feed are unavailable while the migration is pending.
+[Release notes](releases/v0.0.13.md) · **One database upgrade is required.** Back up the LibreNMS and plugin databases before updating. Open **Settings → Database → Run Database Upgrade** and confirm with **Test Migrations**. The public page and JSON feed are unavailable while the migration is pending.
 
 ### Planning and approval
 
@@ -21,12 +27,12 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 ### Email
 
-- **More → Notifications** can repeat enabled overdue reminders every 1, 4, 12 or 24 hours while work remains open. The default remains one reminder. Intervals are measured from the window end. Technician reminders use internal times. Customer reminders use published times.
-- **More → Subscriptions** lets administrators add consenting customers to all public notice emails or unsubscribe them. Only enabled customer events are sent. An address also listed directly on a notice receives one copy per event. Remove it from that notice separately to stop direct mail.
+- **Settings → Notifications** can repeat enabled overdue reminders every 1, 4, 12 or 24 hours while work remains open. The default remains one reminder. Intervals are measured from the window end. Technician reminders use internal times. Customer reminders use published times.
+- **Settings → Subscriptions** lets administrators add consenting customers to all public notice emails or unsubscribe them. Only enabled customer events are sent. An address also listed directly on a notice receives one copy per event. Remove it from that notice separately to stop direct mail.
 
 ### Reporting
 
-- Open **More → Reports** to filter by completion date and review closed notices, completed tasks, late closures and average minutes from scheduled start to closure. This measures recorded closure time, which can differ from service downtime.
+- Open **Settings → Reports** to filter by completion date and review closed notices, completed tasks, late closures and average minutes from scheduled start to closure. This measures recorded closure time, which can differ from service downtime.
 - Download private CSV history from History or export the selected date range from Reports. The export includes internal to-do text. Share it only with authorized staff.
 
 ## New in v0.0.12
@@ -39,7 +45,7 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 - **Internal** means no customer update is published. **Draft changes** means the saved customer details differ from the last publication. **Published** means they match. The **Unpublished** count includes internal notices and draft changes. The last customer update time excludes internal notes.
 - Select **Duplicate** on Notices or History to open an unsaved copy. Review the description, affected services, device targets, technicians and checklist. Set a new window and recipients. Publication history and linked alert schedules stay with the original.
 - The browser warns before leaving a changed form. If another technician saves first, copy your edits, reload and review the newer record before retrying. This protection covers notice and to-do edits, customer updates, checklist changes to existing tasks and template edits.
-- Time selectors offer 15-minute intervals and retain exact existing minutes. Use **Today** to return to the current calendar period with your filters intact. **More → Settings** shows the installed plugin version and database status.
+- Time selectors offer 15-minute intervals and retain exact existing minutes. Use **Today** to return to the current calendar period with your filters intact. **Settings → Database** shows the installed plugin version and database status.
 
 Upgrading from v0.0.11 requires no database migration. If upgrading from v0.0.10 or earlier, follow the [database upgrade steps](#after-updating).
 
@@ -59,11 +65,11 @@ cd /opt/librenms
 ## Enable and configure
 
 1. In **Plugins → Plugin Admin**, enable `maintenance-todos` if needed. Open **Plugins → Maintenance → Plugin** and verify that the plugin page loads.
-2. Open **Maintenance → More → Settings**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
+2. Open **Maintenance → Settings → Database**. Use the shared plugin database used by CSR Alerts and Device Backups, separate from the core database. The defaults come from `PLUGIN_DB_HOST`, `PLUGIN_DB_PORT`, `PLUGIN_DB_DATABASE`, `PLUGIN_DB_USERNAME` and `PLUGIN_DB_PASSWORD`. Alternatively, test and save a login here. LibreNMS stores the encrypted override in this plugin’s settings.
 3. Select **Test Migrations**. If the database login is missing, enter the plugin database credentials and select **Test and Save Settings**. The database must already exist. The account needs permission to create and alter tables and indexes. When migrations are pending, back up the LibreNMS and plugin databases, then select **Run Database Upgrade** to create or update the Maintenance tables, including `maint_contacts` and the `maint_items.priority` field. Run **Test Migrations** again to confirm the database is up to date.
 4. Open **Notices → + (Add new notice)** or **To-Dos → + (Add new to-do)**. Choose a monitored device, enter an unmonitored device name or leave **Device (optional)** blank for general work.
 
-On **Notices**, select the status badge or the pencil icon to open the same form with the notice filled in. Use **Save and Publish** in the editor or **Progress** for timeline updates. Expand **Details** for the checklist, quick updates, schedule management, closing and deletion. Open **More** for Audit, Branding, Notifications, Reports, Settings, Subscriptions and Templates.
+On **Notices**, select the status badge or the pencil icon to open the same form with the notice filled in. Use **Save and Publish** in the editor or **Progress** for timeline updates. Expand **Details** for the checklist, quick updates, schedule management, closing and deletion. Open **Resources** for Circuits and Power. The **Settings** gear opens Audit Log, Branding, Database, Notifications, Reports, Subscriptions and Templates.
 
 ## Update the plugin
 
@@ -103,7 +109,7 @@ If discovery was skipped, you pulled a linked checkout, a URL changed without a 
 
 ### After updating
 
-Open **Maintenance → More → Settings** and select **Test Migrations**. If migrations are pending, back up the LibreNMS and plugin databases, select **Run Database Upgrade**, then test again. Open **Notices** and **To-Dos** to verify that your items load.
+Open **Maintenance → Settings → Database** and select **Test Migrations**. If migrations are pending, back up the LibreNMS and plugin databases, select **Run Database Upgrade**, then test again. Open **Notices** and **To-Dos** to verify that your items load.
 
 ## Troubleshooting
 
@@ -139,6 +145,28 @@ grep 'daryl-peterson/librenms-maint' composer.json composer.plugins.json
 
 For this example, the source commit should start with `5604626` and the plugin version should be `0.0.10`. The command updates the locked commit while leaving both version constraints at `dev-main`. Use the [normal update command](#packagist-installation) for future updates.
 
+## Circuits and power meters
+
+After updating from v0.0.13, back up both databases and run **Settings → Database → Run Database Upgrade**. Confirm readiness with **Test Migrations**. Existing circuit providers and their circuit links are preserved.
+
+| Open | Manage contacts | Device assignment |
+| --- | --- | --- |
+| Resources → Circuits | Circuit providers | Circuit ID |
+| Resources → Power | Power providers | Meter ID |
+
+1. Follow the provider link beside the page heading and select **+**. Enter the provider name, labeled phone numbers (one per line), support website and private notes. Circuit and power providers have separate lists.
+2. Select **+** beside a provider or return to Circuits or Power and select **+**. Enter the circuit or meter ID, choose a provider, select a LibreNMS device and add notes. Each provider’s IDs must be unique. You can leave the device blank until installation.
+3. A device can have multiple circuits and meters. On Notices and To-Dos, use the link icon beside the device for circuits or the lightning bolt for power. The list is filtered to that device, which is preselected when adding a record.
+4. Select a provider name to see its assignments. Search by ID, hostname, provider, phone or notes. Use the eye icon to view contacts and notes without editing. Use the pencil to edit or reassign a record. The editor shows the selected provider’s website and notes. Meter and circuit notes are saved separately. Edit shared contact details on the provider page. Reassign or delete linked records before deleting a provider.
+
+These records are for plugin administrators and respect device visibility. Contact details and notes stay out of the public page, customer email and WordPress feed. Do not store credentials in notes.
+
+### Emergency offline copy
+
+Choose **Resources → Emergency export** while connected. Save the dated HTML file on an encrypted device available during an outage. Open it in a browser without internet or LibreNMS access. Use **Ctrl+F** or **Command+F** to find a hostname, ID or provider. Use Print for paper or PDF.
+
+The download includes both provider directories, contacts, private notes and all visible assignments, including unassigned records. List filters do not limit the download. Offline copies do not update or expire. Replace them after changes and dispose of old copies securely.
+
 ## Planning, assignments and notifications
 
 ### Calendar and workload
@@ -158,7 +186,7 @@ Notices also support **Supporting technicians**. Use **Manage checklist → Assi
 ### Configure email and reminders
 
 1. Confirm that LibreNMS sends mail and its scheduler runs every minute. From the LibreNMS directory, `php artisan schedule:list` should list `maintenance-todos:tick`. Ensure the application URL is reachable by recipients.
-2. Open **More → Notifications**. Delivery is off until you select rules. Select technician and customer events separately. Start with test addresses. The template is shared, so keep literal text suitable for customers. Use `{company}`, `{title}`, `{event}`, `{start}`, `{end}`, `{message}` and `{url}`. The mail uses the configured accent, company name and optional logo.
+2. Open **Settings → Notifications**. Delivery is off until you select rules. Select technician and customer events separately. Start with test addresses. The template is shared, so keep literal text suitable for customers. Use `{company}`, `{title}`, `{event}`, `{start}`, `{end}`, `{message}` and `{url}`. The mail uses the configured accent, company name and optional logo.
 3. On a notice, enter customer addresses under **Customer email and automatic start**. Each recipient receives a separate message. Customer messages require published updates. Staff messages can contain internal descriptions. Assign only authorized staff. Recipients and assignments never appear on the public page or in the JSON feed.
 4. Enable reminders for the day or hour before work. The scheduler checks the remaining time each minute and sends once per recipient, window and reminder type. A new notice inside a reminder period can qualify immediately. A technician can also receive a warning in the final 15 minutes of a linked suppression window. Delivery failures retry at five-minute intervals for up to three attempts. Check Audit for failures.
 
@@ -199,7 +227,7 @@ Enter one task per line when posting a notice or expand **Manage checklist** to 
 
 ### Templates, preview and audit
 
-Open **More → Templates** and select **+ (Add new template)** or the pencil icon on an existing row. The separate form lets you save a name, duration in minutes, internal description, checklist and optional customer draft with title, service, area and impact. Choose **Use template** and enter the start time to calculate the stop. Review the fields before saving. Each notice retains its own copy. Templates never publish automatically.
+Open **Settings → Templates** and select **+ (Add new template)** or the pencil icon on an existing row. The separate form lets you save a name, duration in minutes, internal description, checklist and optional customer draft with title, service, area and impact. Choose **Use template** and enter the start time to calculate the stop. Review the fields before saving. Each notice retains its own copy. Templates never publish automatically.
 
 Select **Preview update** or **Preview completion** in Quick update or Progress. The private preview opens in another tab with the current branding and earlier public updates. It does not save the draft, change status or update the public feed. Return to the form to publish.
 
@@ -262,7 +290,7 @@ Read `notices[].updates[0].message` for the most recent customer update. Use the
 
 Version 0.0.5 adds a boolean `overdue` on each notice and an optional `impact` on notices and updates. Impact values are `none`, `degraded`, `intermittent`, `outage` or null. A final update can have status `completed`. Internal notes and native identifiers remain private.
 
-The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open **Maintenance → Settings → Test Migrations** and check the database connection and pending upgrades.
+The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open **Maintenance → Settings → Database → Test Migrations** and check the database connection and pending upgrades.
 
 Example server-side WordPress shortcode for a plugin file. Replace the hostname, then add `[librenms_maintenance]` to a page.
 
@@ -307,7 +335,11 @@ To replace a logo, upload a new file. To remove it, select **Remove saved logo**
 2. Select **Save changes** to save privately, even without a customer message. Existing public details stay unchanged. To publish, select **Save and Publish**. Review the branded preview, including earlier public updates. Previewing alone saves nothing and sends no email.
 3. Select **Back to editing** to revise the form, or **Confirm and publish** to save and post immediately. A future **Scheduled** notice appears immediately with its planned dates. Enabled notification rules may send email. Each preview is valid once for 30 minutes. Preview again if the form or saved notice changes.
 4. Use the editor, **Details → Quick update** or **Progress** for later updates. Use **Progress → Save internal note** for a private timeline entry. Choose **Scheduled**, **In progress**, **Delayed** or **Verifying service**. Status changes are manual unless automatic starts are enabled for this notice. The newest update appears first, with earlier updates available below it.
-5. To finish, write a final public message, review the impact and select **Publish and close**. This sets the status to Completed and records the actual finish. **Close without message** keeps the previous message. Completed notices remain public for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
+5. To finish an existing notice, select the pencil and choose **Completed** under **Status**. If any checklist tasks remain, finish them first or confirm that they should stay open in To-Dos. Ending a linked LibreNMS schedule is optional and requires permission.
+   - **Save, Publish & Close** opens a customer preview. Write a final message and check the service impact before confirming. Enabled completion emails may be sent.
+   - **Close without publishing** saves the notice and closes it without posting a new message or sending customer email. The customer message in the editor is ignored. An existing public notice still shows as completed with its previous published message. A private notice stays private.
+
+Both actions require confirmation and record the closing time. You can also use **Publish and close** on Progress. Published completions remain visible for seven days. **History → Progress** retains the full timeline. **Remove from public page** hides the entire public timeline without deleting internal records. Reopening a notice also withdraws its prior updates. Publish a new update to share it again.
 
 The impact selector offers **No impact**, **Degraded service**, **Intermittent connectivity**, **Outage** or **Not specified**. An open notice becomes overdue after its expected finish. Review alert coverage and update the expected finish or close the work. Customers see warnings based on published times only.
 

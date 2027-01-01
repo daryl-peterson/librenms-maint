@@ -38,6 +38,10 @@ enum MaintenanceDatabase: string
 
     private const PRIORITY = '2026_12_30_000003_add_todo_priority';
 
+    private const POWER = '2027_01_01_000003_add_power_directory';
+
+    private const DIRECTORY = '2027_01_01_000002_add_circuit_directory';
+
     private const REVIEW = '2027_01_01_000001_add_plan_review';
 
     private const DETAILS = '2026_12_31_000001_add_notice_details';
@@ -73,7 +77,16 @@ enum MaintenanceDatabase: string
             $contacts = in_array(self::CONTACTS, $ran, true);
             $details = in_array(self::DETAILS, $ran, true);
             $review = in_array(self::REVIEW, $ran, true);
-            if (! in_array(self::REVIEW, $files, true)
+            $directory = in_array(self::DIRECTORY, $ran, true);
+            $power = in_array(self::POWER, $ran, true);
+            if (! in_array(self::POWER, $files, true) || ($power && !$directory)
+                || $schema->hasTable('maint_power_providers') !== $power
+                || $schema->hasTable('maint_power_meters') !== $power
+                || $schema->hasTable('maint_circuit_providers') !== $power
+                || ! in_array(self::DIRECTORY, $files, true)
+                || $schema->hasTable('maint_providers') !== ($directory && !$power)
+                || $schema->hasTable('maint_circuits') !== $directory
+                || ! in_array(self::REVIEW, $files, true)
                 || $schema->hasTable('maint_subscribers') !== $review
                 || ($exists && $schema->hasColumns('maint_items', ['review', 'requested_by'])) !== $review
                 || ! in_array(self::DETAILS, $files, true)
