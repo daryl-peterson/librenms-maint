@@ -5,10 +5,28 @@ namespace DRP\Maint;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-final class PublicStatusFeed
-{
-    public static function build(Collection $groups, array $branding): array
-    {
+/**
+ * Build the public status feed for maintenance notices.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class PublicStatusFeed {
+
+    /**
+     * Build the public status feed.
+     *
+     * @param Collection $groups
+     * @param array $branding
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function build(Collection $groups, array $branding): array {
         $notices = [];
         foreach (['In progress', 'Scheduled', 'Completed'] as $section) {
             foreach ($groups->get($section, []) as $events) {
@@ -30,7 +48,7 @@ final class PublicStatusFeed
                     'starts_at' => self::date($latest->starts_at),
                     'ends_at' => self::date($latest->ends_at),
                     'completed_at' => self::date($latest->completed_at),
-                    'updates' => $events->map(fn ($event) => [
+                    'updates' => $events->map(fn($event) => [
                         'status' => $event->status,
                         'impact' => $event->impact,
                         'status_label' => ProgressController::LABELS[$event->status],
@@ -54,8 +72,15 @@ final class PublicStatusFeed
         ];
     }
 
-    private static function date(?string $value): ?string
-    {
+    /**
+     * Format a date for the public status feed.
+     *
+     * @param string|null $value
+     * @return string|null
+     *
+     * @since 0.0.1
+     */
+    private static function date(?string $value): ?string {
         return $value === null ? null : CarbonImmutable::parse($value, config('app.timezone'))->toIso8601String();
     }
 }

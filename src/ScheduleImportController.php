@@ -12,10 +12,27 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class ScheduleImportController
-{
-    public function __invoke(Request $request, PluginManagerInterface $plugins): View|RedirectResponse
-    {
+/**
+ * Handle importing of maintenance schedules.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class ScheduleImportController {
+    /**
+     * Handle the incoming request for importing maintenance schedules.
+     *
+     * @param Request $request
+     * @param PluginManagerInterface $plugins
+     * @return View|RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function __invoke(Request $request, PluginManagerInterface $plugins): View|RedirectResponse {
         Gate::authorize('plugin.admin');
         abort_unless($plugins->pluginEnabled(PluginProvider::NAME), 404);
         abort_unless(MaintenanceDatabase::status() === MaintenanceDatabase::Ready, 503);
@@ -32,19 +49,22 @@ final class ScheduleImportController
             $devices = $schedule->devices->toBase()
                 ->concat($schedule->deviceGroups->flatMap->devices)
                 ->concat($schedule->locations->flatMap->devices)
-                ->unique('device_id')->filter(fn ($device) => Gate::allows('view', $device))
+                ->unique('device_id')->filter(fn($device) => Gate::allows('view', $device))
                 ->sortBy('hostname')->pluck('hostname', 'device_id');
             $window = self::nextWindow($schedule);
             if ($post) {
                 $start = CarbonImmutable::parse($fields['starts_at'], config('app.timezone'))->utc();
                 $end = CarbonImmutable::parse($fields['ends_at'], config('app.timezone'))->utc();
-                if (! $devices->has($fields['device_id']) || $end <= now('UTC')
-                    || ! NoticeSchedules::covers($schedule, $start, $end)) {
+                if (
+                    ! $devices->has($fields['device_id']) || $end <= now('UTC')
+                    || ! NoticeSchedules::covers($schedule, $start, $end)
+                ) {
                     throw ValidationException::withMessages(['schedule_id' => __('Choose an assigned device and a current or future window covered by this schedule.')]);
                 }
 
                 $key = [
-                    'kind' => 'notice', 'device_id' => $fields['device_id'],
+                    'kind' => 'notice',
+                    'device_id' => $fields['device_id'],
                     'starts_at' => $start->tz(config('app.timezone'))->toDateTimeString(),
                     'ends_at' => $end->tz(config('app.timezone'))->toDateTimeString(),
                 ];
@@ -57,7 +77,8 @@ final class ScheduleImportController
                         'title' => __('Scheduled maintenance'),
                         'schedule_id' => $schedule->schedule_id,
                         'message' => __('LibreNMS maintenance') . ' #' . $schedule->schedule_id . ' · ' . $schedule->title,
-                        'created_at' => now(), 'updated_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
                     ]);
                     Workflow::log($id, 'Imported schedule', '#' . $schedule->schedule_id);
 
@@ -67,13 +88,20 @@ final class ScheduleImportController
                 return redirect()->route('maint.items.notice')->withFragment('notice-' . $id);
             }
         }
-        $schedules = $upcoming->get()->filter(fn ($entry) => Gate::allows('view', $entry));
+        $schedules = $upcoming->get()->filter(fn($entry) => Gate::allows('view', $entry));
 
         return view('maint::import', compact('schedules', 'schedule', 'devices', 'window'));
     }
 
-    private static function nextWindow(AlertSchedule $schedule): ?array
-    {
+    /**
+     * Determine the next maintenance window for a given schedule.
+     *
+     * @param AlertSchedule $schedule
+     * @return array|null
+     *
+     * @since 0.0.1
+     */
+    private static function nextWindow(AlertSchedule $schedule): ?array {
         $zone = config('app.timezone');
         $from = CarbonImmutable::parse($schedule->getRawOriginal('start'), 'UTC');
         $until = CarbonImmutable::parse($schedule->getRawOriginal('end'), 'UTC');

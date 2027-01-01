@@ -7,30 +7,79 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class PublicStatusController
-{
-    public function __invoke(PluginManagerInterface $plugins): Response
-    {
+/**
+ * Controller for handling public status of maintenance notices.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class PublicStatusController {
+    /**
+     * Handle the default public status request.
+     *
+     * @param PluginManagerInterface $plugins
+     * @return Response
+     *
+     * @since 0.0.1
+     */
+    public function __invoke(PluginManagerInterface $plugins): Response {
         return $this->respond($plugins, false);
     }
 
-    public function feed(PluginManagerInterface $plugins): JsonResponse
-    {
+    /**
+     * Handle the public status feed request.
+     *
+     * @param PluginManagerInterface $plugins
+     * @return JsonResponse
+     *
+     * @since 0.0.1
+     */
+    public function feed(PluginManagerInterface $plugins): JsonResponse {
         return $this->respond($plugins, true);
     }
 
-    public function event(int $id, PluginManagerInterface $plugins): Response
-    {
+    /**
+     * Handle the public status event request.
+     *
+     * @param int $id
+     * @param PluginManagerInterface $plugins
+     * @return Response
+     *
+     * @since 0.0.1
+     */
+    public function event(int $id, PluginManagerInterface $plugins): Response {
         return $this->respond($plugins, false, $id);
     }
 
-    public function calendar(int $id, PluginManagerInterface $plugins): Response
-    {
+    /**
+     * Handle the public status calendar request.
+     *
+     * @param int $id
+     * @param PluginManagerInterface $plugins
+     * @return Response
+     *
+     * @since 0.0.1
+     */
+    public function calendar(int $id, PluginManagerInterface $plugins): Response {
         return $this->respond($plugins, false, $id, true);
     }
 
-    private function respond(PluginManagerInterface $plugins, bool $json, ?int $id = null, bool $calendar = false): Response|JsonResponse
-    {
+    /**
+     * Respond to the public status request.
+     *
+     * @param PluginManagerInterface $plugins
+     * @param bool $json
+     * @param int|null $id
+     * @param bool $calendar
+     * @return Response|JsonResponse
+     *
+     * @since 0.0.1
+     */
+    private function respond(PluginManagerInterface $plugins, bool $json, ?int $id = null, bool $calendar = false): Response|JsonResponse {
         $nonce = base64_encode(random_bytes(18));
         $headers = [
             'Cache-Control' => 'no-store, private',
@@ -46,9 +95,9 @@ final class PublicStatusController
                 $rows = DB::connection('maint')->table('maint_updates as u')
                     ->join('maint_items as i', 'i.id', '=', 'u.item_id')
                     ->where('i.kind', 'notice')->where('u.published', true)
-                    ->where(fn ($query) => $query->whereNull('i.completed_at')
+                    ->where(fn($query) => $query->whereNull('i.completed_at')
                         ->orWhere('i.completed_at', '>=', now()->subDays(7)))
-                    ->when($id !== null, fn ($query) => $query->where('i.id', $id))
+                    ->when($id !== null, fn($query) => $query->where('i.id', $id))
                     ->orderByDesc('u.id')
                     ->get(['u.item_id', 'u.title', 'u.service', 'u.area', 'u.restoration_at', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
                     ->groupBy('item_id');
@@ -66,8 +115,8 @@ final class PublicStatusController
                     $current = $timeline->first();
 
                     return $current->completed_at ? 'Completed' : ($current->status === 'scheduled' ? 'Scheduled' : 'In progress');
-                })->map(fn ($timelines, $section) => $timelines->sortBy(
-                    fn ($events) => $section === 'Completed' ? $events->first()->completed_at : $events->first()->starts_at,
+                })->map(fn($timelines, $section) => $timelines->sortBy(
+                    fn($events) => $section === 'Completed' ? $events->first()->completed_at : $events->first()->starts_at,
                     SORT_REGULAR,
                     $section === 'Completed'
                 ));

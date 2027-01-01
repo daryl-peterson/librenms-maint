@@ -6,10 +6,28 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class SubscriberController
-{
-    public function __invoke(Request $request, PluginManagerInterface $plugins)
-    {
+/**
+ * Handle subscriber management for LibreNMS maintenance.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class SubscriberController {
+
+    /**
+     * Handle the subscriber management request.
+     *
+     * @param Request $request
+     * @param PluginManagerInterface $plugins
+     * @return \Illuminate\Http\RedirectResponse|\Illuminate\View\View
+     *
+     * @since 0.0.1
+     */
+    public function __invoke(Request $request, PluginManagerInterface $plugins) {
         Workflow::authorize($plugins);
         $db = DB::connection('maint');
         $list = $db->table('maint_subscribers');
@@ -37,7 +55,7 @@ final class SubscriberController
                     ->whereNull('sent_at')->where('recipient', $row->email);
                 $notices = (clone $pending)->distinct()->pluck('item_id');
                 $keep = $db->table('maint_items')->whereIn('id', $notices)->pluck('recipients', 'id')
-                    ->filter(fn ($addresses) => in_array($row->email, array_map('strtolower', Planning::addresses($addresses)), true))
+                    ->filter(fn($addresses) => in_array($row->email, array_map('strtolower', Planning::addresses($addresses)), true))
                     ->keys();
                 $pending->whereNotIn('item_id', $keep)->delete();
                 Workflow::log(null, 'Removed customer subscription');

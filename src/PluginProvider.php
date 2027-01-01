@@ -68,6 +68,13 @@ final class PluginProvider extends ServiceProvider {
         'maint.progress.withdraw',
     ];
 
+    /**
+     * Retrieve project information from the composer.json file.
+     *
+     * @return array
+     *
+     * @since 0.0.1
+     */
     public static function projectInfo(): array {
         $package = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true, flags: JSON_THROW_ON_ERROR);
         $funding = array_column($package['funding'], 'url', 'type');
@@ -81,6 +88,13 @@ final class PluginProvider extends ServiceProvider {
         ];
     }
 
+    /**
+     * Register the plugin with the application.
+     *
+     * @return void
+     *
+     * @since 0.0.1
+     */
     public function register(): void {
         $this->mergeConfigFrom(__DIR__ . '/../config/maint.php', 'maint');
 
@@ -93,6 +107,14 @@ final class PluginProvider extends ServiceProvider {
         }
     }
 
+    /**
+     * Clear the stale route cache if necessary.
+     *
+     * @param CommandFinished $event
+     * @return void
+     *
+     * @since 0.0.1
+     */
     private function clearStaleRouteCache(CommandFinished $event): void {
         if (
             $event->command !== 'package:discover' || $event->exitCode !== 0
@@ -109,6 +131,14 @@ final class PluginProvider extends ServiceProvider {
         }
     }
 
+    /**
+     * Boot the plugin with the application.
+     *
+     * @param PluginManagerInterface $plugins
+     * @return void
+     *
+     * @since 0.0.1
+     */
     public function boot(PluginManagerInterface $plugins): void {
         $plugins->publishHook(self::NAME, MenuEntryHook::class, PluginMenu::class);
         $plugins->publishHook(self::NAME, SettingsHook::class, PluginSettings::class);

@@ -11,21 +11,47 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 use Throwable;
 
 /**
- * Class SettingsController
+ * Handle plugin settings for LibreNMS maintenance.
  *
- * @package DRP\Maint
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
  */
 final class SettingsController {
+
+    /**
+     * SettingsController constructor.
+     *
+     * @param PluginManagerInterface $plugins
+     *
+     * @since 0.0.1
+     */
     public function __construct(private PluginManagerInterface $plugins) {
     }
 
+    /**
+     * Authorize the current user for plugin administration.
+     *
+     * @return void
+     *
+     * @since 0.0.1
+     */
     private function authorize(): void {
         Gate::authorize('plugin.admin');
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
     }
 
-    public function appearance(): \Illuminate\View\View
-    {
+    /**
+     * Display the appearance settings page.
+     *
+     * @return \Illuminate\View\View
+     *
+     * @since 0.0.1
+     */
+    public function appearance(): \Illuminate\View\View {
         $this->authorize();
         $settings = Branding::display($this->plugins->getSettings(PluginProvider::NAME));
         $settings['colors'] = Branding::palette(old('colors', $settings['colors']));
@@ -33,8 +59,15 @@ final class SettingsController {
         return view('maint::branding', $settings);
     }
 
-    public function branding(Request $request): RedirectResponse
-    {
+    /**
+     * Handle the branding settings form submission.
+     *
+     * @param Request $request
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function branding(Request $request): RedirectResponse {
         $this->authorize();
         $fields = $request->validate([
             'colors' => 'sometimes|array:' . implode(',', array_keys(Branding::COLORS)),
@@ -58,6 +91,14 @@ final class SettingsController {
             ->with('branding_saved', __('Public page branding saved.'));
     }
 
+    /**
+     * Handle the credentials settings form submission.
+     *
+     * @param Request $request
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
     public function credentials(Request $request): RedirectResponse {
         $this->authorize();
         $fields = $request->validate([

@@ -6,10 +6,27 @@ use App\Models\{Device, DeviceGroup, Location};
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
-final class Targets
-{
-    public static function keys(object $item): array
-    {
+/**
+ * Handle target resolution for LibreNMS maintenance.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+final class Targets {
+
+    /**
+     * Extract the target keys from a maintenance item.
+     *
+     * @param object $item
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    public static function keys(object $item): array {
         $keys = json_decode($item->targets ?? '[]', true);
         if ($item->device_id) {
             $keys[] = (string) $item->device_id;
@@ -18,9 +35,18 @@ final class Targets
         return array_values(array_unique($keys));
     }
 
-    // Use the same prefixed identifiers as LibreNMS's native maintenance picker.
-    public static function resolve(array $keys, bool $strict = true): array
-    {
+    /**
+     * Resolve the target keys into their corresponding models and devices.
+     *
+     * @param array $keys
+     * @param bool $strict
+     * @return array
+     *
+     * @throws ValidationException
+     *
+     * @since 0.0.1
+     */
+    public static function resolve(array $keys, bool $strict = true): array {
         $sets = ['devices' => [], 'deviceGroups' => [], 'locations' => []];
         $names = $devices = [];
         $complete = true;

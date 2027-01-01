@@ -10,8 +10,23 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
 
-final class ProgressController
-{
+/**
+ * Controller for handling progress of maintenance notices.
+ *
+ * @package     librenms-maint
+ * @author      Daryl Peterson <daryl.peterson@gmail.com>
+ * @copyright   Copyright (c) 2026, Daryl Peterson
+ * @license     https://opensource.org MIT License
+ * @link        https://github.com/daryl-peterson/
+ * @since       0.0.1
+ */
+
+final class ProgressController {
+    /**
+     * Validation rules for maintenance notice windows.
+     *
+     * @since 0.0.1
+     */
     public const WINDOW_RULES = [
         'starts_at' => 'required|date_format:Y-m-d\TH:i',
         'ends_at' => 'required|date_format:Y-m-d\TH:i|after:starts_at',
@@ -21,22 +36,44 @@ final class ProgressController
 
     public const LABELS = self::STATES + ['completed' => 'Completed'];
     public const IMPACTS = [
-        'none' => 'No impact', 'degraded' => 'Degraded service',
-        'intermittent' => 'Intermittent connectivity', 'outage' => 'Outage',
+        'none' => 'No impact',
+        'degraded' => 'Degraded service',
+        'intermittent' => 'Intermittent connectivity',
+        'outage' => 'Outage',
     ];
 
-    public static function overdue(object $item): bool
-    {
+    /**
+     * Determine if a maintenance notice is overdue.
+     *
+     * @param object $item
+     * @return bool
+     *
+     * @since 0.0.1
+     */
+    public static function overdue(object $item): bool {
         return ! $item->completed_at && $item->ends_at
             && now(config('app.timezone'))->toDateTimeString() > $item->ends_at;
     }
 
-    public function __construct(private PluginManagerInterface $plugins)
-    {
+    /**
+     * Constructor for the progress controller.
+     *
+     * @param PluginManagerInterface $plugins
+     *
+     * @since 0.0.1
+     */
+    public function __construct(private PluginManagerInterface $plugins) {
     }
 
-    private function notice(int $id): Builder
-    {
+    /**
+     * Retrieve a maintenance notice by ID.
+     *
+     * @param int $id
+     * @return Builder
+     *
+     * @since 0.0.1
+     */
+    private function notice(int $id): Builder {
         Gate::authorize('plugin.admin');
         abort_unless($this->plugins->pluginEnabled(PluginProvider::NAME), 404);
         abort_unless(MaintenanceDatabase::status() === MaintenanceDatabase::Ready, 503);
@@ -44,8 +81,15 @@ final class ProgressController
         return DB::connection('maint')->table('maint_items')->where('kind', 'notice')->where('id', $id);
     }
 
-    public function show(int $id): View
-    {
+    /**
+     * Show the progress of a maintenance notice.
+     *
+     * @param int $id
+     * @return View
+     *
+     * @since 0.0.1
+     */
+    public function show(int $id): View {
         $item = $this->notice($id)->first();
         abort_unless($item, 404);
         $updates = DB::connection('maint')->table('maint_updates')->where('item_id', $id)->latest('id')->get();
@@ -54,15 +98,25 @@ final class ProgressController
         Workflow::attach(collect([$item]));
 
         return view('maint::progress', [
-            'item' => $item, 'updates' => $updates, 'latest' => $updates->firstWhere('published', true),
+            'item' => $item,
+            'updates' => $updates,
+            'latest' => $updates->firstWhere('published', true),
             'technicians' => Planning::users(),
             'availableTasks' => DB::connection('maint')->table('maint_items')->where('kind', 'todo')->whereNull('completed_at')->whereNull('parent_id')->get(),
             'states' => self::LABELS,
         ]);
     }
 
-    public function store(Request $request, int $id): RedirectResponse|\Illuminate\Http\Response
-    {
+    /**
+     * Store the progress of a maintenance notice.
+     *
+     * @param Request $request
+     * @param int $id
+     * @return RedirectResponse|\Illuminate\Http\Response
+     *
+     * @since 0.0.1
+     */
+    public function store(Request $request, int $id): RedirectResponse|\Illuminate\Http\Response {
         $notice = $this->notice($id);
         $complete = $request->input('audience') === 'complete' || $request->input('audience') === 'preview-complete';
         $preview = in_array($request->input('audience'), ['preview', 'preview-complete'], true);
@@ -102,13 +156,19 @@ final class ProgressController
             if (!$public) {
                 Workflow::log($id, 'Added internal note');
                 $db->table('maint_updates')->insert($fields + [
-                    'item_id' => $id, 'published' => false, 'status' => 'internal', 'created_at' => now(),
+                    'item_id' => $id,
+                    'published' => false,
+                    'status' => 'internal',
+                    'created_at' => now(),
                 ]);
 
                 return;
             }
             $notice->update([
-                'draft' => null, 'starts_at' => $fields['starts_at'], 'ends_at' => $fields['ends_at'], 'updated_at' => now(),
+                'draft' => null,
+                'starts_at' => $fields['starts_at'],
+                'ends_at' => $fields['ends_at'],
+                'updated_at' => now(),
                 'completed_at' => $complete ? now() : null,
             ]);
             NoticePublication::publish($id, $fields + self::publicDetails($item));
@@ -131,13 +191,27 @@ final class ProgressController
         return redirect()->route('maint.progress.show', $id);
     }
 
-    private static function publicDetails(object $item): array
-    {
+    /**
+     * Get the public details of a maintenance notice.
+     *
+     * @param object $item
+     * @return array
+     *
+     * @since 0.0.1
+     */
+    private static function publicDetails(object $item): array {
         return ['title' => $item->title, 'service' => $item->service, 'area' => $item->area];
     }
 
-    public function withdraw(int $id): RedirectResponse
-    {
+    /**
+     * Withdraw a maintenance notice.
+     *
+     * @param int $id
+     * @return RedirectResponse
+     *
+     * @since 0.0.1
+     */
+    public function withdraw(int $id): RedirectResponse {
         $notice = $this->notice($id);
         $db = $notice->getConnection();
         $db->transaction(function () use ($db, $notice, $id) {
