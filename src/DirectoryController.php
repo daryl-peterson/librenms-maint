@@ -133,6 +133,30 @@ final class DirectoryController {
                     'phones' => 'nullable|string|max:2000',
                     'website' => 'nullable|url:http,https|max:2048',
                 ]));
+                if (!$power && $assignments) {
+                    $fields += $request->validate([
+                        'interface_ip' => ['nullable', 'string', 'max:49', static function ($attribute, $value, $fail) {
+                            [$ip, $prefix] = array_pad(explode('/', $value, 2), 2, null);
+                            $max = str_contains($ip, ':') ? 128 : 32;
+                            if (!filter_var($ip, FILTER_VALIDATE_IP)
+                                || ($prefix !== null && (!preg_match('/^(0|[1-9][0-9]{0,2})$/D', $prefix) || (int) $prefix > $max))) {
+                                $fail(__('Enter an IPv4 or IPv6 address with an optional prefix length.'));
+                            }
+                        }],
+                        'gateway' => 'nullable|ip|max:45',
+                        'link_speed_mbps' => 'nullable|integer|between:100,400000',
+                        'purchased_mbps' => 'nullable|integer|between:1,400000',
+                    ]);
+                } elseif (!$assignments) {
+                    if (!$power) {
+                        $fields += $request->validate(['asn' => 'nullable|integer|between:1,4294967294']);
+                    }
+                    $fields += $request->validate([
+                        'sales_name' => 'nullable|string|max:160',
+                        'sales_phone' => 'nullable|string|max:100',
+                        'sales_email' => 'nullable|string|email|max:254',
+                    ]);
+                }
                 $unique = clone $table;
                 $key = $assignments ? 'reference' : 'name';
                 $fields[$key] = trim($fields[$key]);
@@ -227,6 +251,12 @@ final class DirectoryController {
                     $row->reference ?? '',
                     $devices->get($row->device_id ?? 0),
                     $provider->name,
+                    isset($provider->asn) ? 'AS' . $provider->asn : '',
+                    $provider->sales_name ?? '',
+                    $provider->sales_phone ?? '',
+                    $provider->sales_email ?? '',
+                    $row->interface_ip ?? '',
+                    $row->gateway ?? '',
                     $provider->phones,
                     $provider->website,
                     $provider->notes,
@@ -268,10 +298,29 @@ final class DirectoryController {
      *
      * @since 0.0.1
      */
-    public function export(): \Illuminate\Http\Response {
+    public function export(Request $request): \Illuminate\Http\Response {
         Workflow::authorize($this->plugins);
         $db = DB::connection('maint');
         $generated = now(config('app.timezone'));
+        if ($request->hasAny(['circuit', 'meter'])) {
+            abort_if($request->has(['circuit', 'meter']), 404);
+            $power = $request->has('meter');
+            $scope = $request->query($power ? 'meter' : 'circuit');
+            $query = $db->table($power ? 'maint_power_meters' : 'maint_circuits');
+            if ($scope !== 'all') {
+                abort_unless(is_string($scope) && preg_match('/^[1-9][0-9]*$/D', $scope), 404);
+                $query->where('id', $scope);
+            }
+            [$rows, $devices] = $this->visibleAssignments($query);
+            abort_if($scope !== 'all' && $rows->isEmpty(), 404);
+            $providers = $db->table($power ? 'maint_power_providers' : 'maint_circuit_providers')->whereIn('id', $rows->pluck('provider_id')->unique())
+                ->get()->keyBy('id');
+            $html = view('maint::assignment-export', compact('power', 'rows', 'devices', 'providers', 'generated'))->render();
+
+            $prefix = $power ? 'power-meters' : 'circuits';
+            return $this->download($html, "$prefix-$scope-" . $generated->format('Y-m-d-His') . '.html');
+        }
+
         $sections = [];
         foreach (['circuits' => 'circuit', 'power_meters' => 'power'] as $table => $type) {
             [$rows, $devices] = $this->visibleAssignments($db->table('maint_' . $table));
@@ -287,6 +336,10 @@ final class DirectoryController {
         $html = view('maint::emergency', compact('sections', 'generated'))->render();
         $filename = 'maintenance-resources-' . $generated->format('Y-m-d-His') . '.html';
 
+        return $this->download($html, $filename);
+    }
+
+    private function download(string $html, string $filename): \Illuminate\Http\Response {
         return new \Illuminate\Http\Response($html, 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',

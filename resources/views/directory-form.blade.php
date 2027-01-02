@@ -34,6 +34,10 @@
                     <div aria-live="polite">
                         @foreach ($providers as $provider)
                             <div class="well well-sm" data-provider="{{ $provider->id }}" @if ($selectedProvider != $provider->id) hidden @endif style="overflow-wrap:anywhere">
+                                @if (!$power && $provider->asn)
+                                    <p><strong>{{ __('Provider ASN') }}</strong> · AS{{ $provider->asn }}</p>
+                                @endif
+                                @include('maint::sales-contact')
                                 <strong>{{ __('Phone numbers') }}</strong>
                                 <p>@include('maint::provider-phones')</p>
                                 <strong>{{ __('Provider website') }}</strong>
@@ -54,11 +58,64 @@
                             @if ($device)<option value="{{ $device->device_id }}" selected>{{ $device->hostname }}</option>@endif
                         </select>
                     </div>
+                    @unless ($power)
+                        <div class="row">
+                            <div class="form-group col-sm-6">
+                                <label for="link-speed">{{ __('Physical link speed (Mbps)') }}</label>
+                                <input class="form-control" type="number" id="link-speed" name="link_speed_mbps" min="100" max="400000" list="link-speeds" placeholder="10000" value="{{ old('link_speed_mbps', $row->link_speed_mbps ?? '') }}" aria-describedby="speed-help">
+                                <datalist id="link-speeds">
+                                    @foreach ([100, 1000, 2500, 5000, 10000, 25000, 40000, 50000, 100000, 200000, 400000] as $speed)
+                                        <option value="{{ $speed }}">{{ $speed >= 1000 ? ($speed / 1000).' Gbps' : $speed.' Mbps' }}</option>
+                                    @endforeach
+                                </datalist>
+                                <small class="help-block" id="speed-help">{{ __('Port capacity from 100 Mbps to 400 Gbps. Enter 10000 for a 10 Gbps port.') }}</small>
+                            </div>
+                            <div class="form-group col-sm-6">
+                                <label for="purchased-bandwidth">{{ __('Purchased bandwidth (Mbps)') }}</label>
+                                <input class="form-control" type="number" id="purchased-bandwidth" name="purchased_mbps" min="1" max="400000" placeholder="500" value="{{ old('purchased_mbps', $row->purchased_mbps ?? '') }}" aria-describedby="bandwidth-help">
+                                <small class="help-block" id="bandwidth-help">{{ __('Speed on your provider contract. Enter 500 for a 500 Mbps service.') }}</small>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-sm-6">
+                                <label for="interface-ip">{{ __('Our interface IP (optional)') }}</label>
+                                <input class="form-control" id="interface-ip" name="interface_ip" maxlength="49" value="{{ old('interface_ip', $row->interface_ip ?? '') }}" placeholder="192.0.2.2/30" aria-describedby="interface-help">
+                                <small class="help-block" id="interface-help">{{ __('IPv4 or IPv6, with or without a prefix length.') }}</small>
+                            </div>
+                            <div class="form-group col-sm-6">
+                                <label for="gateway">{{ __('Gateway (optional)') }}</label>
+                                <input class="form-control" id="gateway" name="gateway" maxlength="45" value="{{ old('gateway', $row->gateway ?? '') }}" placeholder="192.0.2.1">
+                            </div>
+                        </div>
+                    @endunless
                 @else
                     <div class="form-group">
                         <label for="provider-name">{{ __('Provider name') }}</label>
                         <input id="provider-name" class="form-control" name="name" required maxlength="160" value="{{ old('name', $row->name ?? '') }}">
                     </div>
+                    @unless ($power)
+                        <div class="form-group">
+                            <label for="provider-asn">{{ __('Autonomous system number (ASN, optional)') }}</label>
+                            <input class="form-control" type="number" inputmode="numeric" id="provider-asn" name="asn" min="1" max="4294967294" value="{{ old('asn', $row->asn ?? '') }}" placeholder="64512">
+                        </div>
+                    @endunless
+                    <fieldset>
+                        <legend class="h5">{{ __('Sales representative (optional)') }}</legend>
+                        <div class="form-group">
+                            <label for="sales-name">{{ __('Sales rep name') }}</label>
+                            <input class="form-control" id="sales-name" name="sales_name" maxlength="160" value="{{ old('sales_name', $row->sales_name ?? '') }}">
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-sm-6">
+                                <label for="sales-phone">{{ __('Sales phone') }}</label>
+                                <input class="form-control" type="tel" id="sales-phone" name="sales_phone" maxlength="100" value="{{ old('sales_phone', $row->sales_phone ?? '') }}">
+                            </div>
+                            <div class="form-group col-sm-6">
+                                <label for="sales-email">{{ __('Sales email') }}</label>
+                                <input class="form-control" type="email" id="sales-email" name="sales_email" maxlength="254" value="{{ old('sales_email', $row->sales_email ?? '') }}">
+                            </div>
+                        </div>
+                    </fieldset>
                     <div class="form-group">
                         <label for="provider-phones">{{ __('Phone numbers') }}</label>
                         <textarea id="provider-phones" class="form-control" rows="3" name="phones" maxlength="2000" placeholder="{{ __('Enter one per line, e.g. Support (555) 010-1234 ext. 2') }}">{{ old('phones', $row->phones ?? '') }}</textarea>

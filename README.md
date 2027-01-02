@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.16
+# LibreNMS Maintenance v0.0.17
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -8,58 +8,19 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Public calendar](#public-calendar) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
+## New in v0.0.17
+
+[Release notes](releases/v0.0.17.md) · Track circuit addresses, provider ASNs, physical link speeds and purchased bandwidth. Save sales contacts for circuit and power providers and [export private reports](#circuit-and-power-meter-reports) for offline use.
+
+**Database upgrade required.** Back up both databases before updating, then [apply the three migrations](#after-updating).
+
 ## New in v0.0.16
 
 [Release notes](releases/v0.0.16.md) · Customers can browse a [mobile-friendly public calendar](#public-calendar) and select a date for published updates. To-Do separates titles from notes, with a read-only detail page. Compact dashboard widgets link directly to notice progress and task details.
 
 No database migration is required from v0.0.15. The public JSON feed remains at version 1.
 
-## New in v0.0.15
-
-[Release notes](releases/v0.0.15.md) · Browse mobile cards, tap calendar days to see scheduled work and call providers from the emergency directory. Notices, To-Do and Calendar now remember filter preferences. Dashboard links open individual records.
-
-Upgrading from v0.0.14 requires no database migration or WordPress update.
-
-## New in v0.0.14
-
-[Release notes](releases/v0.0.14.md) · Manage circuits, power meters and provider contacts under **Resources**. Download an [offline emergency copy](#emergency-offline-copy). Select **Completed** in the notice editor to close with or without publishing a final message.
-
-**Two migrations are required when upgrading from v0.0.13.** Back up both databases, update the plugin, then run **Settings → Database → Run Database Upgrade** and **Test Migrations**.
-
-## New in v0.0.13
-
-[Release notes](releases/v0.0.13.md) · **One database upgrade is required.** Back up the LibreNMS and plugin databases before updating. Open **Settings → Database → Run Database Upgrade** and confirm with **Test Migrations**. The public page and JSON feed are unavailable while the migration is pending.
-
-### Planning and approval
-
-- Under **Notices → Details → Recurring notices and plan approval**, create 1–24 additional daily, weekly or monthly notices. Each is independent and private. Copies retain the maintenance scope, assignments, duration and checklist. Review recipients and configure alert schedules separately for each copy. Monthly dates use the original day or the last available day of a shorter month.
-- Request optional plan approval before first publication. Another plugin administrator can approve or reject with a reason. Review decisions appear in Audit. Saving changes to the scope, targets or dates requires fresh approval before publication. Approval does not publish anything.
-- Drag an open notice in the month or week calendar to another date. Review the proposed start and stop in the editor before saving. Use the pencil to edit without dragging. Rescheduling does not move LibreNMS alert schedules or publish customer times.
-- The Notices toolbar now uses labeled icons for **Import LibreNMS schedule** and **My Maintenance**. The active personal filter switches to **Show all maintenance**.
-
-### Email
-
-- **Settings → Notifications** can repeat enabled overdue reminders every 1, 4, 12 or 24 hours while work remains open. The default remains one reminder. Intervals are measured from the window end. Technician reminders use internal times. Customer reminders use published times.
-- **Settings → Subscriptions** lets administrators add consenting customers to all public notice emails or unsubscribe them. Only enabled customer events are sent. An address also listed directly on a notice receives one copy per event. Remove it from that notice separately to stop direct mail.
-
-### Reporting
-
-- Open **Settings → Reports** to filter by completion date and review closed notices, completed tasks, late closures and average minutes from scheduled start to closure. This measures recorded closure time, which can differ from service downtime.
-- Download private CSV history from History or export the selected date range from Reports. The export includes internal to-do text. Share it only with authorized staff.
-
-## New in v0.0.12
-
-[Release notes](releases/v0.0.12.md) · Use **Save and Publish** on a new or existing notice to review a branded customer preview before publishing. **Save changes** keeps the customer draft private. Calendar navigation and downloads now use icon buttons.
-
-### Managing notices
-
-- Search by text or filter by device, technician, status, publication and date range. A window matches when it overlaps the selected dates. Summary cards count the filtered notices. **In progress** includes delayed work and verification.
-- **Internal** means no customer update is published. **Draft changes** means the saved customer details differ from the last publication. **Published** means they match. The **Unpublished** count includes internal notices and draft changes. The last customer update time excludes internal notes.
-- Select **Duplicate** on Notices or History to open an unsaved copy. Review the description, affected services, device targets, technicians and checklist. Set a new window and recipients. Publication history and linked alert schedules stay with the original.
-- The browser warns before leaving a changed form. If another technician saves first, copy your edits, reload and review the newer record before retrying. This protection covers notice and to-do edits, customer updates, checklist changes to existing tasks and template edits.
-- Time selectors offer 15-minute intervals and retain exact existing minutes. Use **Today** to return to the current calendar period with your filters intact. **Settings → Database** shows the installed plugin version and database status.
-
-Upgrading from v0.0.11 requires no database migration. If upgrading from v0.0.10 or earlier, follow the [database upgrade steps](#after-updating).
+[Earlier release notes](https://github.com/daryl-peterson/librenms-maint/tree/main/releases) · [GitHub releases](https://github.com/daryl-peterson/librenms-maint/releases)
 
 ## Install from Packagist
 
@@ -159,7 +120,7 @@ For this example, the source commit should start with `5604626` and the plugin v
 
 ## Circuits and power meters
 
-After updating from v0.0.13, back up both databases and run **Settings → Database → Run Database Upgrade**. Confirm readiness with **Test Migrations**. Existing circuit providers and their circuit links are preserved.
+Back up both databases before upgrading. When upgrading from v0.0.16 or earlier, run **Settings → Database → Run Database Upgrade** to add the optional network, capacity and sales contact fields. Confirm readiness with **Test Migrations**. Existing provider, circuit and meter records are preserved.
 
 | Open | Manage contacts | Device assignment |
 | --- | --- | --- |
@@ -171,13 +132,31 @@ After updating from v0.0.13, back up both databases and run **Settings → Datab
 3. A device can have multiple circuits and meters. On Notices and To-Do, use the link icon beside the device for circuits or the lightning bolt for power. The list is filtered to that device, which is preselected when adding a record.
 4. Select a provider name to see its assignments. Search by ID, hostname, provider, phone or notes. Use the eye icon to view contacts and notes without editing. Use the pencil to edit or reassign a record. The editor shows the selected provider’s phone numbers, website and notes. Tap a recognized number to open your dialer, including in the offline copy. Enter one number per line, for example `Support +1 (555) 010-1234 ext. 2`. Meter and circuit notes are saved separately. Edit shared contact details on the provider page. Reassign or delete linked records before deleting a provider.
 
+Under **Resources → Circuits → Circuit providers**, enter the provider’s ASN as a number, for example `64512`. On each circuit, enter **Our interface IP** (IPv4 or IPv6, optionally with a prefix such as `192.0.2.2/30`) and **Gateway** (an address such as `192.0.2.1`). All three fields are optional.
+
+Select the eye icon beside a circuit to see the provider ASN and both addresses. Search circuits by ASN, interface IP or gateway. Refresh your private emergency export to include these details.
+
+Enter **Physical link speed** for the capacity of the port and **Purchased bandwidth** for the contracted service rate. Both are optional and use whole Mbps. For example, enter `10000` and `500` for a 10 Gbps port delivering 500 Mbps. Physical speeds range from 100 Mbps to 400 Gbps.
+
+Under **Circuit providers** or **Power providers**, add the sales representative’s name, direct phone number and email separately from support contacts. Select the eye icon beside a circuit or power meter to see the provider’s sales contact. You can search by sales contact and tap the phone or email links. These details are also included in new private emergency exports.
+
 These records are for plugin administrators and respect device visibility. Contact details and notes stay out of the public page, customer email and WordPress feed. Do not store credentials in notes.
+
+### Circuit and power meter reports
+
+Select **Resources → Circuits → Export all circuits** for every visible circuit, including unassigned circuits, regardless of list filters. For one circuit, open its eye icon and choose **Export circuit**.
+
+Select **Resources → Power → Export all power meters** for all visible meters, including unassigned meters, regardless of list filters. For one meter, open its eye icon and choose **Export power meter**. Each meter starts on a fresh printed page with its ID, assigned device, provider, phone numbers, website, sales contact, provider notes and meter notes.
+
+Open the downloaded HTML file offline or use **Print → Save as PDF**. Each circuit starts on a fresh printed page and includes network addresses, physical and purchased speeds, device, provider ASN, support and sales contacts, website, and both sets of private notes. Store these files securely and replace them after changes.
 
 ### Emergency offline copy
 
 Choose **Resources → Emergency export** while connected. Save the dated HTML file on an encrypted device available during an outage. Open it in a browser without internet or LibreNMS access. Use **Ctrl+F** or **Command+F** to find a hostname, ID or provider. Use Print for paper or PDF.
 
 The download includes both provider directories, contacts, private notes and all visible assignments, including unassigned records. List filters do not limit the download. Offline copies do not update or expire. Replace them after changes and dispose of old copies securely.
+
+[Sample circuit report](screenshots/circuit-report.png) · [Sample power meter report](screenshots/power-meter-report.png)
 
 ## Planning, assignments and notifications
 
@@ -213,6 +192,31 @@ Notices also support **Supporting technicians**. Use **Manage checklist → Assi
 Automatic starts require both the global rule and the checkbox on a notice. The scheduler publishes the configured start message only during an open, published Scheduled window with matching internal dates. It never declares work completed. Enable the native end option in Settings if operators should be able to explicitly end an eligible schedule in the same action as confirming completion. Normal permissions, one-time schedule and target checks still apply.
 
 Use the notice pencil to edit the customer-visible title, affected service and area. Enter an estimated restoration time in **Quick update** or **Progress**. The estimate does not change alert suppression. Share **Customer link** after publishing. Each event has a link such as `/maintenance-status/125` and a calendar download at `/maintenance-status/125/calendar.ics`. Public links follow the feed, including withdrawal and the seven-day completion window. Downloaded calendars are snapshots. The public version 1 feed includes optional `service`, `area`, `restoration_at`, `url` and `calendar_url` fields.
+
+### Planning and approval
+
+- Under **Notices → Details → Recurring notices and plan approval**, create 1–24 additional daily, weekly or monthly notices. Each is independent and private. Copies retain the maintenance scope, assignments, duration and checklist. Review recipients and configure alert schedules separately for each copy. Monthly dates use the original day or the last available day of a shorter month.
+- Request optional plan approval before first publication. Another plugin administrator can approve or reject with a reason. Review decisions appear in Audit. Saving changes to the scope, targets or dates requires fresh approval before publication. Approval does not publish anything.
+- Drag an open notice in the month or week calendar to another date. Review the proposed start and stop in the editor before saving. Use the pencil to edit without dragging. Rescheduling does not move LibreNMS alert schedules or publish customer times.
+- The Notices toolbar now uses labeled icons for **Import LibreNMS schedule** and **My Maintenance**. The active personal filter switches to **Show all maintenance**.
+
+### Email
+
+- **Settings → Notifications** can repeat enabled overdue reminders every 1, 4, 12 or 24 hours while work remains open. The default remains one reminder. Intervals are measured from the window end. Technician reminders use internal times. Customer reminders use published times.
+- **Settings → Subscriptions** lets administrators add consenting customers to all public notice emails or unsubscribe them. Only enabled customer events are sent. An address also listed directly on a notice receives one copy per event. Remove it from that notice separately to stop direct mail.
+
+### Reporting
+
+- Open **Settings → Reports** to filter by completion date and review closed notices, completed tasks, late closures and average minutes from scheduled start to closure. This measures recorded closure time, which can differ from service downtime.
+- Download private CSV history from History or export the selected date range from Reports. The export includes internal to-do text. Share it only with authorized staff.
+
+### Managing notices
+
+- Search by text or filter by device, technician, status, publication and date range. A window matches when it overlaps the selected dates. Summary cards count the filtered notices. **In progress** includes delayed work and verification.
+- **Internal** means no customer update is published. **Draft changes** means the saved customer details differ from the last publication. **Published** means they match. The **Unpublished** count includes internal notices and draft changes. The last customer update time excludes internal notes.
+- Select **Duplicate** on Notices or History to open an unsaved copy. Review the description, affected services, device targets, technicians and checklist. Set a new window and recipients. Publication history and linked alert schedules stay with the original.
+- The browser warns before leaving a changed form. If another technician saves first, copy your edits, reload and review the newer record before retrying. This protection covers notice and to-do edits, customer updates, checklist changes to existing tasks and template edits.
+- Time selectors offer 15-minute intervals and retain exact existing minutes. Use **Today** to return to the current calendar period with your filters intact. **Settings → Database** shows the installed plugin version and database status.
 
 ## Manage notices and to-dos
 

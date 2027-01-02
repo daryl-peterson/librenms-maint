@@ -1929,10 +1929,163 @@ final class PluginTest extends TestCase
         $this->workflowRequest('resources.export');
     }
 
+    public function testCircuitNetworkDetails(): void
+    {
+        $this->nativeFixture();
+        $this->workflowRequest('circuit-providers', 'POST', ['action' => 'save', 'name' => 'Carrier', 'asn' => '4200000001']);
+        $base = ['action' => 'save', 'provider_id' => 1];
+        $this->workflowRequest('circuits', 'POST', $base + ['reference' => 'West', 'interface_ip' => '192.0.2.2/30', 'gateway' => '192.0.2.1']);
+        $this->workflowRequest('circuits', 'POST', $base + ['reference' => 'East', 'interface_ip' => '2001:db8::2/64', 'gateway' => '2001:db8::1']);
+        $view = $this->workflowRequest('circuits', 'GET', ['view' => 1])->render();
+        $edit = $this->workflowRequest('circuits', 'GET', ['edit' => 1])->render();
+        $export = $this->workflowRequest('resources.export')->getContent();
+        foreach (['AS4200000001', '192.0.2.2/30', '192.0.2.1'] as $value) {
+            self::assertStringContainsString($value, $view);
+            self::assertStringContainsString($value, $edit);
+            self::assertStringContainsString($value, $export);
+            self::assertStringNotContainsString($value, $this->workflowRequest('feed')->getContent());
+        }
+        self::assertStringContainsString('2001:db8::2/64', $export);
+        self::assertStringNotContainsString('2001:db8::2/64', $view);
+        self::assertStringContainsString('AS4200000001', $this->workflowRequest('circuit-providers', 'GET', ['view' => 1])->render());
+        self::assertStringContainsString('value="4200000001"', $this->workflowRequest('circuit-providers', 'GET', ['edit' => 1])->render());
+        self::assertStringNotContainsString('name="asn"', $this->workflowRequest('power-providers', 'GET', ['add' => 1])->render());
+        self::assertCount(2, $this->workflowRequest('circuits', 'GET', ['search' => 'AS4200000001'])->getData()['rows']);
+        self::assertCount(1, $this->workflowRequest('circuits', 'GET', ['search' => '192.0.2.1'])->getData()['rows']);
+        foreach (['asn' => '4294967296', 'gateway' => 'invalid', 'interface_ip' => '192.0.2.2/33'] as $key => $value) {
+            try {
+                $this->workflowRequest($key === 'asn' ? 'circuit-providers' : 'circuits', 'POST',
+                    $base + ['name' => 'Invalid', 'reference' => 'Invalid', $key => $value]);
+                self::fail("Invalid $key accepted");
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey($key, $error->errors());
+            }
+        }
+    }
+
+    public function testCircuitSpeedsAndSalesContact(): void
+    {
+        $this->nativeFixture();
+        $provider = ['action' => 'save', 'name' => 'Carrier', 'sales_name' => 'Casey <Sales>',
+            'sales_phone' => '555-0145 ext. 3', 'sales_email' => 'sales@example.org'];
+        $this->workflowRequest('circuit-providers', 'POST', $provider);
+        $base = ['action' => 'save', 'provider_id' => 1];
+        $this->workflowRequest('circuits', 'POST', $base + ['reference' => 'West', 'link_speed_mbps' => 10000, 'purchased_mbps' => 500]);
+        $this->workflowRequest('circuits', 'POST', $base + ['reference' => 'East', 'link_speed_mbps' => 400000, 'purchased_mbps' => 2500]);
+        $view = $this->workflowRequest('circuits', 'GET', ['view' => 1])->render();
+        $other = $this->workflowRequest('circuits', 'GET', ['view' => 2])->render();
+        $edit = $this->workflowRequest('circuits', 'GET', ['edit' => 1])->render();
+        $export = $this->workflowRequest('resources.export')->getContent();
+        $contact = $this->workflowRequest('circuit-providers', 'GET', ['view' => 1])->render();
+        foreach ([$view, $other, $edit, $export, $contact] as $html) {
+            self::assertStringContainsString('Casey &lt;Sales&gt;', $html);
+            self::assertStringContainsString('mailto:sales@example.org', $html);
+            self::assertStringContainsString('tel:5550145;ext=3', $html);
+        }
+        foreach ([$view, $export] as $html) {
+            self::assertStringContainsString('10 Gbps', $html);
+            self::assertStringContainsString('500 Mbps', $html);
+        }
+        self::assertStringContainsString('400 Gbps', $other);
+        self::assertStringContainsString('2.5 Gbps', $other);
+        self::assertStringContainsString('value="10000"', $edit);
+        self::assertStringNotContainsString('sales@example.org', $this->workflowRequest('feed')->getContent());
+        self::assertStringContainsString('sales_email', $this->workflowRequest('power-providers', 'GET', ['add' => 1])->render());
+        self::assertCount(2, $this->workflowRequest('circuits', 'GET', ['search' => 'Casey'])->getData()['rows']);
+        foreach (['link_speed_mbps' => 99, 'purchased_mbps' => 400001, 'sales_email' => 'invalid'] as $key => $value) {
+            try {
+                $this->workflowRequest($key === 'sales_email' ? 'circuit-providers' : 'circuits', 'POST',
+                    $base + ['reference' => 'Invalid', 'name' => 'Invalid', $key => $value]);
+                self::fail("Invalid $key accepted");
+            } catch (\Illuminate\Validation\ValidationException $error) {
+                self::assertArrayHasKey($key, $error->errors());
+            }
+        }
+    }
+
+    public function testPrivateCircuitReportsRespectScopeAndVisibility(): void
+    {
+        $this->nativeFixture();
+        $this->workflowRequest('circuit-providers', 'POST', ['action' => 'save', 'name' => 'Fiber Co', 'asn' => 64512,
+            'phones' => 'Support 555-0123', 'website' => 'https://example.org/help', 'notes' => 'Account <private>',
+            'sales_name' => 'Jane', 'sales_phone' => '555-0111', 'sales_email' => 'sales@example.org']);
+        foreach ([17 => 'West', 18 => 'Restricted', 0 => 'Unassigned circuit'] as $device => $ref) {
+            $this->workflowRequest('circuits', 'POST', ['action' => 'save', 'reference' => $ref, 'device_id' => $device ?: null,
+                'provider_id' => 1, 'link_speed_mbps' => 10000, 'purchased_mbps' => 500, 'interface_ip' => '192.0.2.2/30',
+                'gateway' => '192.0.2.1', 'notes' => 'Rack <script>']);
+        }
+        $this->restrictedDevice = 18;
+        $download = fn ($scope) => $this->workflowRequest('resources.export', 'GET', ['circuit' => $scope]);
+        $file = $download('1');
+        self::assertStringContainsString('attachment;', $file->headers->get('Content-Disposition'));
+        self::assertStringContainsString('no-store', $file->headers->get('Cache-Control'));
+        $single = $file->getContent();
+        $all = $download('all')->getContent();
+        self::assertStringNotContainsString('Unassigned circuit', $single);
+        self::assertStringContainsString('Unassigned circuit', $all);
+        foreach ([$single, $all] as $html) {
+            foreach (['West', 'edge', 'Fiber Co', 'AS64512', '10 Gbps', '500 Mbps', '192.0.2.2/30', '192.0.2.1',
+                'Jane', '555-0111', 'sales@example.org', '555-0123', 'https://example.org/help', 'Account &lt;private&gt;',
+                'Rack &lt;script&gt;', '@media print', 'Private copy'] as $text) {
+                self::assertStringContainsString($text, $html);
+            }
+            self::assertStringNotContainsString('Restricted', $html);
+            self::assertStringNotContainsString('<script', $html);
+        }
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $download('2');
+    }
+
+    public function testPrivateMeterReportsRespectScopeAndVisibility(): void
+    {
+        $this->nativeFixture();
+        $this->workflowRequest('power-providers', 'POST', ['action' => 'save', 'name' => 'Electric Co',
+            'phones' => 'Support 555-0123', 'website' => 'https://example.org/help', 'notes' => 'Account <private>',
+            'sales_name' => 'Jane', 'sales_phone' => '555-0111', 'sales_email' => 'sales@example.org']);
+        foreach ([17 => 'West', 18 => 'Restricted', 0 => 'Spare meter'] as $device => $ref) {
+            $this->workflowRequest('power', 'POST', ['action' => 'save', 'reference' => $ref, 'device_id' => $device ?: null,
+                'provider_id' => 1, 'notes' => 'Rack <script>']);
+        }
+        $this->restrictedDevice = 18;
+        $download = fn ($scope) => $this->workflowRequest('resources.export', 'GET', ['meter' => $scope]);
+        self::assertStringContainsString('meter=all', $this->workflowRequest('power', 'GET')->render());
+        self::assertStringContainsString('meter=1', $this->workflowRequest('power', 'GET', ['view' => 1])->render());
+        self::assertStringContainsString('sales@example.org', $this->workflowRequest('power', 'GET', ['edit' => 1])->render());
+        self::assertStringContainsString('sales@example.org', $this->workflowRequest('resources.export', 'GET')->getContent());
+        $file = $download('1');
+        self::assertStringContainsString('attachment;', $file->headers->get('Content-Disposition'));
+        self::assertStringContainsString('no-store', $file->headers->get('Cache-Control'));
+        $single = $file->getContent();
+        $all = $download('all')->getContent();
+        self::assertStringNotContainsString('Spare meter', $single);
+        self::assertStringContainsString('Spare meter', $all);
+        foreach ([$single, $all] as $html) {
+            foreach (['West', 'edge', 'Electric Co', 'Jane', '555-0111', 'sales@example.org', '555-0123', 'https://example.org/help', 'Account &lt;private&gt;',
+                'Rack &lt;script&gt;', '@media print', 'Private copy'] as $text) {
+                self::assertStringContainsString($text, $html);
+            }
+            self::assertStringContainsString('Meter notes', $html);
+            self::assertStringNotContainsString('Gateway', $html);
+            self::assertStringNotContainsString('Restricted', $html);
+            self::assertStringNotContainsString('<script', $html);
+        }
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $download('2');
+    }
+
     public function testPowerUpgradeRetainsCircuitLinks(): void
     {
         MaintenanceDatabase::upgrade();
         $db = DB::connection('maint');
+        $sales = '2027_01_01_000006_add_power_provider_sales';
+        (require MaintenanceDatabase::PATH . '/' . $sales . '.php')->down();
+        $db->table('maint_migrations')->where('migration', $sales)->delete();
+        $capacity = '2027_01_01_000005_add_circuit_capacity_and_sales';
+        (require MaintenanceDatabase::PATH . '/' . $capacity . '.php')->down();
+        $db->table('maint_migrations')->where('migration', $capacity)->delete();
+        $network = '2027_01_01_000004_add_circuit_network_details';
+        (require MaintenanceDatabase::PATH . '/' . $network . '.php')->down();
+        $db->table('maint_migrations')->where('migration', $network)->delete();
         $name = '2027_01_01_000003_add_power_directory';
         (require MaintenanceDatabase::PATH . '/' . $name . '.php')->down();
         $db->table('maint_migrations')->where('migration', $name)->delete();

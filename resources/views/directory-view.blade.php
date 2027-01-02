@@ -8,6 +8,11 @@
         <a class="btn btn-default btn-sm pull-right" href="{{ route($route, $filters) }}">
             <i class="fa fa-arrow-left" aria-hidden="true"></i> {{ __('Back to list') }}
         </a>
+        @if ($assignments)
+            <a class="btn btn-primary btn-sm" download href="{{ route('maint.resources.export', [($power ? 'meter' : 'circuit') => $row->id]) }}" title="{{ $power ? __('Download power meter details and private notes') : __('Download circuit details and private notes') }}">
+                <i class="fa fa-download" aria-hidden="true"></i> {{ $power ? __('Export power meter') : __('Export circuit') }}
+            </a>
+        @endif
         <h1 class="h4">
             @if ($assignments)
                 {{ $power ? __('Meter ID') : __('Circuit ID') }} · {{ $row->reference }}
@@ -23,11 +28,20 @@
                     {{ $row->device_id ? __('Device unavailable') : __('Unassigned') }}
                 @endif
             </p>
+            @unless ($power)
+                @include('maint::circuit-capacity', ['circuit' => $row])
+                <p><strong>{{ __('Our interface IP') }}</strong> · {{ $row->interface_ip ?: '—' }}</p>
+                <p><strong>{{ __('Gateway') }}</strong> · {{ $row->gateway ?: '—' }}</p>
+            @endunless
             <h2 class="h5"><strong>{{ $power ? __('Meter notes') : __('Circuit notes') }}</strong></h2>
             <div style="white-space:pre-wrap">{{ $row->notes ?: __('No notes') }}</div>
             <hr>
             <h2 class="h4">{{ $power ? __('Power provider') : __('Circuit provider') }} · {{ $provider->name }}</h2>
         @endif
+        @include('maint::sales-contact')
+        @unless ($power)
+            <p><strong>{{ __('Provider ASN') }}</strong> · {{ $provider->asn ? 'AS'.$provider->asn : '—' }}</p>
+        @endunless
         <div class="row">
             <div class="col-sm-6">
                 <strong>{{ __('Phone numbers') }}</strong>

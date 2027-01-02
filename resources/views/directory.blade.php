@@ -33,6 +33,11 @@
             <h1 class="h4" style="margin:0">{{ $assignments ? $listLabel : $providerLabel }} <span class="badge">{{ $rows->count() }}</span></h1>
             <a class="btn btn-primary btn-sm" title="{{ $addLabel }}" aria-label="{{ $addLabel }}" href="{{ route($route, ['add' => 1] + $scope) }}"><i class="fa fa-plus" aria-hidden="true"></i></a>
             <a href="{{ route($assignments ? $providerRoute : $listRoute) }}">{{ $assignments ? $providerLabel : $listLabel }}</a>
+            @if ($assignments)
+                <a class="btn btn-default btn-sm" download href="{{ route('maint.resources.export', [($power ? 'meter' : 'circuit') => 'all']) }}" title="{{ $power ? __('Download all visible power meters, including private notes, regardless of filters') : __('Download all visible circuits, including private notes, regardless of filters') }}">
+                    <i class="fa fa-download" aria-hidden="true"></i> {{ $power ? __('Export all power meters') : __('Export all circuits') }}
+                </a>
+            @endif
             <form method="get" class="form-inline" style="margin-left:auto">
                 @if ($assignments)
                     @if (!empty($filters['device']))

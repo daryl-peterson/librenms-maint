@@ -47,6 +47,12 @@ enum MaintenanceDatabase: string {
 
     private const PRIORITY = '2026_12_30_000003_add_todo_priority';
 
+    private const POWER_SALES = '2027_01_01_000006_add_power_provider_sales';
+
+    private const CAPACITY = '2027_01_01_000005_add_circuit_capacity_and_sales';
+
+    private const NETWORK = '2027_01_01_000004_add_circuit_network_details';
+
     private const POWER = '2027_01_01_000003_add_power_directory';
 
     private const DIRECTORY = '2027_01_01_000002_add_circuit_directory';
@@ -105,8 +111,20 @@ enum MaintenanceDatabase: string {
             $review = in_array(self::REVIEW, $ran, true);
             $directory = in_array(self::DIRECTORY, $ran, true);
             $power = in_array(self::POWER, $ran, true);
+            $network = in_array(self::NETWORK, $ran, true);
+            $capacity = in_array(self::CAPACITY, $ran, true);
+            $powerSales = in_array(self::POWER_SALES, $ran, true);
             if (
-                ! in_array(self::POWER, $files, true) || ($power && !$directory)
+                ! in_array(self::POWER_SALES, $files, true) || ($powerSales && !$capacity)
+                || ($power && $schema->hasColumns('maint_power_providers', ['sales_name', 'sales_phone', 'sales_email'])) !== $powerSales
+                || ! in_array(self::CAPACITY, $files, true) || ($capacity && !$network)
+                || ($network && $schema->hasColumns('maint_circuits', ['link_speed_mbps', 'purchased_mbps'])) !== $capacity
+                || ($network && $schema->hasColumns('maint_circuit_providers', ['sales_name', 'sales_phone', 'sales_email'])) !== $capacity
+                || ! in_array(self::NETWORK, $files, true) || ($network && !$power)
+                || ($power && $schema->hasColumn('maint_circuit_providers', 'asn')) !== $network
+                || ($directory && $schema->hasColumn('maint_circuits', 'interface_ip')) !== $network
+                || ($directory && $schema->hasColumn('maint_circuits', 'gateway')) !== $network
+                || ! in_array(self::POWER, $files, true) || ($power && !$directory)
                 || $schema->hasTable('maint_power_providers') !== $power
                 || $schema->hasTable('maint_power_meters') !== $power
                 || $schema->hasTable('maint_circuit_providers') !== $power

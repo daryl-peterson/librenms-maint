@@ -37,6 +37,10 @@
             @forelse ($section['providers'] as $provider)
                 <article>
                     <h3>{{ $provider->name }}</h3>
+                    @if ($type === 'circuit' && $provider->asn)
+                        <p><strong>{{ __('Provider ASN') }}</strong> · AS{{ $provider->asn }}</p>
+                    @endif
+                    @include('maint::sales-contact')
                     <div class="contacts">
                         <div><strong>{{ __('Phone numbers') }}</strong><span>@include('maint::provider-phones')</span></div>
                         <div><strong>{{ __('Website') }}</strong><span>{{ $provider->website ?: '—' }}</span></div>
@@ -48,6 +52,11 @@
                         <div class="entry">
                             <div><strong>{{ $section['identifier'] }}</strong><span>{{ $record->reference }}</span></div>
                             <div><strong>{{ __('Device') }}</strong><span>{{ $record->device_id ? $section['devices']->get($record->device_id, __('Device unavailable')) : __('Unassigned') }}</span></div>
+                            @if ($type === 'circuit')
+                                @include('maint::circuit-capacity', ['circuit' => $record])
+                                <div><strong>{{ __('Our interface IP') }}</strong><span>{{ $record->interface_ip ?: '—' }}</span></div>
+                                <div><strong>{{ __('Gateway') }}</strong><span>{{ $record->gateway ?: '—' }}</span></div>
+                            @endif
                             @if (filled($record->notes))
                                 <div class="notes"><strong>{{ $type === 'power' ? __('Meter notes') : __('Circuit notes') }}</strong><span>{{ $record->notes }}</span></div>
                             @endif
