@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screenshot gallery · LibreNMS Maintenance</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f9fb;color:#102d41;font:16px/1.55 system-ui,sans-serif}
+header{background:#102d41;color:white;border-bottom:4px solid #24b4a3}
+.wrap,main{max-width:1180px;margin:auto;padding:18px 4vw}
+.wrap,nav{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.wrap{justify-content:space-between}
+header a{color:white}
+h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.04em;margin:14px 0 0}
+p{margin:4px 0 18px;color:#476071}
+a{color:#006862;text-underline-offset:4px}
+nav{border-bottom:1px solid #cbdce4;padding-bottom:16px;font-weight:600}
+section{padding-top:24px}
+h2{margin:0 0 14px;letter-spacing:-.02em}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.grid a{overflow:hidden;background:white;border-radius:12px;border:1px solid #ccdce5;text-decoration:none}
+.grid a:hover,.grid a:focus-visible{border-color:#00786f;box-shadow:0 4px 18px #102d411a}
+img{display:block;width:100%;aspect-ratio:1.85;object-fit:cover;object-position:top;background:#e5eff2;border-bottom:1px solid #dbe5ea}
+img.phone{object-fit:contain}
+span{display:block;padding:13px 18px;font-weight:650}
+span:after{content:'↗';float:right}
+footer{margin:30px 0}
+@media(max-width:700px){.grid{grid-template-columns:1fr;gap:14px}nav{gap:8px 16px}}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap"><strong>LibreNMS Maintenance</strong><a href="index.html">Project guide</a></div></header>
+<main>
+<h1>Screenshot gallery</h1>
+<p>Explore v0.0.17 with fictional records. Select a preview to open the full screenshot.</p>
+<nav aria-label="Gallery sections"><a href="#work">Maintenance</a><a href="#schedule">Calendar</a><a href="#customers">Customer pages</a><a href="#circuits">Circuits</a><a href="#power">Power</a><a href="#settings">Settings</a></nav>
+<section id="work"><h2>Maintenance</h2><div class="grid">
+<a href="screenshots/notices.png"><img src="screenshots/notices.png" alt=""><span>Maintenance notices</span></a>
+<a href="screenshots/todo.png"><img src="screenshots/todo.png" alt=""><span>To-Do list</span></a>
+<a href="screenshots/progress.png"><img src="screenshots/progress.png" alt=""><span>Progress and customer updates</span></a>
+<a href="screenshots/widgets.png"><img src="screenshots/widgets.png" alt=""><span>Dashboard widgets</span></a>
+</div></section>
+<section id="schedule"><h2>Calendar</h2><div class="grid">
+<a href="screenshots/calendar.png"><img src="screenshots/calendar.png" alt=""><span>Monthly schedule</span></a>
+<a href="screenshots/calendar-mobile.png"><img class="phone" src="screenshots/calendar-mobile.png" alt=""><span>Selected day on mobile</span></a>
+</div></section>
+<section id="customers"><h2>Customer pages</h2><div class="grid">
+<a href="screenshots/public.png"><img src="screenshots/public.png" alt=""><span>Public maintenance status</span></a>
+<a href="screenshots/public-calendar.png"><img src="screenshots/public-calendar.png" alt=""><span>Public calendar</span></a>
+<a href="screenshots/public-calendar-mobile.png"><img class="phone" src="screenshots/public-calendar-mobile.png" alt=""><span>Public calendar on mobile</span></a>
+</div></section>
+<section id="circuits"><h2>Circuits</h2><div class="grid">
+<a href="screenshots/circuits.png"><img src="screenshots/circuits.png" alt=""><span>Circuit directory</span></a>
+<a href="screenshots/circuit-detail.png"><img src="screenshots/circuit-detail.png" alt=""><span>Network and bandwidth details</span></a>
+<a href="screenshots/circuit-provider.png"><img src="screenshots/circuit-provider.png" alt=""><span>Circuit provider contacts</span></a>
+<a href="screenshots/circuit-report.png"><img src="screenshots/circuit-report.png" alt=""><span>Offline circuit report</span></a>
+</div></section>
+<section id="power"><h2>Power</h2><div class="grid">
+<a href="screenshots/power.png"><img src="screenshots/power.png" alt=""><span>Power meter directory</span></a>
+<a href="screenshots/meter-detail.png"><img src="screenshots/meter-detail.png" alt=""><span>Meter and provider notes</span></a>
+<a href="screenshots/power-provider.png"><img src="screenshots/power-provider.png" alt=""><span>Power provider contacts</span></a>
+<a href="screenshots/power-meter-report.png"><img src="screenshots/power-meter-report.png" alt=""><span>Offline power meter report</span></a>
+</div></section>
+<section id="settings"><h2>Settings</h2><div class="grid">
+<a href="screenshots/notifications.png"><img src="screenshots/notifications.png" alt=""><span>Notifications and automation</span></a>
+</div></section>
+<footer><a href="#top">Back to top ↑</a></footer></main></body></html>

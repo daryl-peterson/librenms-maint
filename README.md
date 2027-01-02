@@ -6,13 +6,17 @@ By [Daryl Peterson](https://github.com/daryl-peterson)
 
 LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a [customer maintenance page](#customer-maintenance-page) with your [company name and logo](#customize-the-public-page). Internal notices, staff notes, device assignments and to-dos stay private.
 
-[Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Public calendar](#public-calendar) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
+[Screenshot gallery](https://daryl-peterson.github.io/librenms-maint/gallery.html) · [Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Public calendar](#public-calendar) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
 
 ## New in v0.0.17
 
 [Release notes](releases/v0.0.17.md) · Track circuit addresses, provider ASNs, physical link speeds and purchased bandwidth. Save sales contacts for circuit and power providers and [export private reports](#circuit-and-power-meter-reports) for offline use.
 
 **Database upgrade required.** Back up both databases before updating, then [apply the three migrations](#after-updating).
+
+[![Maintenance notices with status, publication and technician filters](screenshots/notices.png)](https://daryl-peterson.github.io/librenms-maint/gallery.html)
+
+[Browse all 18 screenshots](https://daryl-peterson.github.io/librenms-maint/gallery.html) · [Calendar on mobile](screenshots/calendar-mobile.png) · [Dashboard widgets](screenshots/widgets.png) · [Public status page](screenshots/public.png)
 
 ## New in v0.0.16
 
