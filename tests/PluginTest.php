@@ -119,7 +119,10 @@ final class PluginTest extends TestCase
         self::assertStringNotContainsString('Save and Publish', $todos);
         self::assertSame(route('maint.items.todo'), $controller->complete(2)->getTargetUrl());
         self::assertSame(route('maint.items.notice'), $controller->complete(1)->getTargetUrl());
-        self::assertStringContainsString('No open to-dos', $this->renderItems('todo'));
+        $empty = $this->renderItems('todo');
+        self::assertStringContainsString('No open tasks', $empty);
+        self::assertStringNotContainsString('<thead>', $empty);
+        self::assertStringContainsString('class="maint-counts"', $empty);
         self::assertSame(2, DB::connection('maint')->table('maint_items')->count());
     }
 
@@ -128,13 +131,23 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $page = $this->renderPage();
         self::assertStringNotContainsString('<form', $page);
-        self::assertMatchesRegularExpression('/>Plugin<.*>Notices<.*>To-Dos<.*>Calendar<.*>History<.*Resources.*>Circuits<.*>Power<.*fa-cog.*>Audit Log<.*>Branding<.*>Database<.*>Notifications<.*>Reports<.*>Subscriptions<.*>Templates</s', $page);
-        self::assertSame(2, substr_count($page, 'data-toggle="dropdown"'));
+        self::assertMatchesRegularExpression('/>Plugin<.*>Notices<.*>To-Do<.*>Calendar<.*>History<.*Resources.*>Circuits<.*>Power<.*fa-cog.*>Audit Log<.*>Branding<.*>Database<.*>Notifications<.*>Reports<.*>Subscriptions<.*>Templates</s', $page);
+        self::assertSame(3, substr_count($page, 'data-toggle="dropdown"'));
+        self::assertStringNotContainsString('btn-sm dropdown-toggle', $page);
+        self::assertMatchesRegularExpression('~Notices <span class="caret".*?>Notices<.*?>To-Do<.*?</ul>~s', $page);
         self::assertStringContainsString('title="Settings" aria-label="Settings"', $page);
-        foreach (['circuits' => 'Circuits', 'power-providers' => 'Power', 'automation' => 'Notifications'] as $route => $label) {
+        foreach (['items.notice' => 'Notices', 'items.todo' => 'To-Do', 'circuits' => 'Circuits', 'power-providers' => 'Power', 'automation' => 'Notifications'] as $route => $label) {
             $nav = explode('</nav>', $this->workflowRequest($route)->render())[0];
-            self::assertSame(1, substr_count($nav, 'aria-current="page"'));
-            self::assertMatchesRegularExpression('~aria-current="page"\s*>' . $label . '</a>~', $nav);
+            [$desktop, $mobile] = explode('<details class="maint-mobile-nav">', $nav);
+            foreach ([$desktop, $mobile] as $layout) {
+                self::assertSame(1, substr_count($layout, 'aria-current="page"'));
+                self::assertMatchesRegularExpression('~aria-current="page"\s*>' . $label . '</a>~', $layout);
+            }
+            self::assertStringContainsString('<span>' . $label . ' <i class="fa fa-chevron-down"', $mobile);
+            self::assertSame(2, substr_count($mobile, '<details class="maint-mobile-group"'));
+            self::assertMatchesRegularExpression('~Resources</strong>.*Circuits</a>.*Power</a>.*Emergency export</a>.*Settings</strong>.*Database</a>~s', $mobile);
+            self::assertStringContainsString('Emergency export', $mobile);
+            self::assertStringContainsString('Database', $mobile);
             self::assertStringContainsString('dropdown-toggle pagemenu-selected', $nav);
             self::assertStringNotContainsString('/providers', $nav);
         }
@@ -151,7 +164,7 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('title="' . $button . '" aria-label="' . $button . '"', $html);
             self::assertStringContainsString('fa fa-plus', $html);
             self::assertStringNotContainsString('Buy Me a Coffee', $html);
-            self::assertSame(1, substr_count($html, 'aria-current="page"'));
+            self::assertSame(2, substr_count($html, 'aria-current="page"'));
         }
     }
 
@@ -285,7 +298,7 @@ final class PluginTest extends TestCase
     {
         $widgets = \App\Http\Controllers\DashboardController::listWidgets();
         self::assertSame('Active Maintenance Notices', $widgets['maint-notices']);
-        self::assertSame('Open To-Dos', $widgets['maint-todos']);
+        self::assertSame('Open To-Do List', $widgets['maint-todos']);
         $notices = app(\DRP\Maint\NoticeWidget::class);
         $todos = app(\DRP\Maint\TodoWidget::class);
         self::assertStringContainsString('database settings', $notices->getView(request()));
@@ -309,7 +322,7 @@ final class PluginTest extends TestCase
         $controller->complete(1);
         $controller->complete(2);
         self::assertStringContainsString('No active notices', $notices->getView(request())->render());
-        self::assertStringContainsString('No open to-dos', $todos->getView(request())->render());
+        self::assertStringContainsString('No open tasks', $todos->getView(request())->render());
         $this->allowed = false;
         $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
         $todos->getView(request());
@@ -673,6 +686,8 @@ final class PluginTest extends TestCase
         $controller->complete(1);
         $html = $render();
         self::assertMatchesRegularExpression('/Closed maintenance notice.*&lt;splice&gt;.*Completed to-do.*Verify link/s', $html);
+        self::assertSame(2, substr_count($html, 'class="list-group-item history-card"'));
+        self::assertSame(2, substr_count($html, 'class="history-actions"'));
         self::assertStringContainsString('2020-05-01 10:00:00', $html);
         self::assertStringContainsString('/device/17', $html);
         self::assertStringContainsString('Reopen notice', $html);
@@ -717,6 +732,7 @@ final class PluginTest extends TestCase
             self::assertStringContainsString($message, $this->renderItems($kind));
             $html = app($widget)->getView(request())->render();
             self::assertStringContainsString($message, $html);
+            self::assertStringContainsString(route($kind === 'notice' ? 'maint.progress.show' : 'maint.items.edit', $id), $html);
             if ($kind === 'notice') {
                 self::assertStringContainsString('Reminder', $html);
             }
@@ -756,7 +772,7 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('title="' . $editLabel . '" aria-label="' . $editLabel . '"', $list);
             self::assertStringContainsString('fa fa-pencil', $list);
             if ($kind === 'notice') {
-                self::assertStringContainsString('<th scope="col">Status</th>', $list);
+                self::assertStringContainsString('<th scope="col" aria-sort="none"><button type="button" class="btn btn-link">Status', $list);
                 self::assertStringContainsString('href="' . $url . '" title="Edit notice"', $list);
                 self::assertStringContainsString('aria-controls="details-' . $id . '"', $list);
                 self::assertStringNotContainsString('Save and Publish', $list);
@@ -1313,6 +1329,7 @@ final class PluginTest extends TestCase
         $this->workflowRequest('templates', 'POST', $plan);
         $list = $this->workflowRequest('templates')->render();
         self::assertStringContainsString('Fiber work', $list);
+        self::assertStringContainsString('data-label="Duration"', $list);
         self::assertStringContainsString(route('maint.templates', ['add' => 1]), $list);
         self::assertStringContainsString('title="Add new template" aria-label="Add new template"', $list);
         self::assertStringContainsString('fa fa-plus', $list);
@@ -1346,6 +1363,7 @@ final class PluginTest extends TestCase
         $this->workflowRequest('templates', 'POST', ['id' => 1, 'minutes' => 30] + $plan);
         $this->workflowRequest('templates', 'POST', ['operation' => 'delete', 'id' => 1, 'confirm' => 1]);
         self::assertStringContainsString('Operator', $this->workflowRequest('audit')->render());
+        self::assertStringContainsString('data-label="Details"', $this->workflowRequest('audit')->render());
         self::assertStringContainsString('Short interruption', $this->renderItems('notice'));
     }
 
@@ -1452,6 +1470,40 @@ final class PluginTest extends TestCase
         $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Invalid', 'priority' => 5]);
     }
 
+    public function testProviderDialLinksPreserveExtensionsAndEscapeLabels(): void
+    {
+        $provider = (object) ['phones' => "Support +1 (555) 010-1234 ext. 2\n<script>Call office</script>\n555-0100 / 555-0101"];
+        $html = view('maint::provider-phones', compact('provider'))->render();
+        self::assertStringContainsString('href="tel:+15550101234;ext=2"', $html);
+        self::assertStringContainsString('&lt;script&gt;', $html);
+        self::assertSame(1, substr_count($html, 'href='));
+    }
+
+    public function testViewPreferencesRespectUserExplicitLinksAndReset(): void
+    {
+        $session = new \Illuminate\Session\Store('test', new \Illuminate\Session\ArraySessionHandler(10));
+        $this->user->user_id = 11;
+        $visit = function (array $query, string $page = 'calendar') use ($session) {
+            $request = Request::create('/', 'GET', $query);
+            $request->setLaravelSession($session);
+            $request->setUserResolver(fn () => $this->user);
+
+            return \DRP\Maint\ViewPreferences::filters($request, $page, $request->only('mode', 'date', 'device'));
+        };
+        $saved = ['mode' => 'week', 'device' => 'edge'];
+        $visit($saved + ['remember' => 1, 'date' => '2027-01-01']);
+        self::assertSame($saved, $visit([]));
+        self::assertSame([], $visit([], 'notices'));
+        self::assertSame(['mode' => 'agenda'], $visit(['mode' => 'agenda']));
+        self::assertSame([], $visit(['ics' => 1]));
+        $this->user->user_id = 12;
+        self::assertSame([], $visit([]));
+        $this->user->user_id = 11;
+        self::assertSame($saved, $visit([]));
+        $visit(['clear' => 1]);
+        self::assertSame([], $visit([]));
+    }
+
     public function testTodoTableActionsAndFilters(): void
     {
         $this->planSetup();
@@ -1464,6 +1516,10 @@ final class PluginTest extends TestCase
         foreach (['edit', 'confirm-delete', 'complete'] as $action) {
             self::assertStringContainsString(route('maint.items.' . $action, 1), $html);
         }
+        self::assertStringContainsString('data-label="Technician"', $html);
+        self::assertStringContainsString('data-priority="4"', $html);
+        self::assertStringContainsString('data-sort="Sort by"', $html);
+        self::assertStringContainsString('aria-label="My To-Do List"', $html);
         self::assertStringNotContainsString('id="maint-todos"', $this->renderItems('notice'));
         $this->workflowRequest('items.complete', 'POST', [], 1);
         $remaining = $this->renderItems('todo');
@@ -1564,6 +1620,13 @@ final class PluginTest extends TestCase
             $html = $this->workflowRequest('calendar', 'GET', $filters)->render();
             self::assertStringContainsString('title="Export private calendar (.ics)" aria-label="Export private calendar (.ics)"', $html);
             self::assertStringContainsString('fa fa-download', $html);
+            self::assertSame($mode !== 'agenda', str_contains($html, 'aria-controls="maint-day-2026-12-28"'));
+            self::assertSame($mode !== 'agenda', str_contains($html, 'aria-controls="maint-day-2026-12-29"'));
+            self::assertStringContainsString('All times in', $html);
+            self::assertStringNotContainsString('href="#maint-', $html);
+            self::assertSame($mode !== 'agenda', str_contains($html, 'type="button" class="back-to-dates'));
+            self::assertStringContainsString('id="maint-calendar-options"', $html);
+            self::assertStringNotContainsString('min-width:945px', $html);
             foreach (['Previous' => 'left', 'Next' => 'right'] as $label => $direction) {
                 self::assertStringContainsString('title="' . $label . '" aria-label="' . $label . '"', $html);
                 self::assertStringContainsString('fa fa-chevron-' . $direction, $html);
@@ -1571,11 +1634,15 @@ final class PluginTest extends TestCase
             self::assertStringContainsString('Test maintenance', $html);
             self::assertStringNotContainsString('Other maintenance', $html);
         }
+        $empty = $this->workflowRequest('calendar', 'GET', ['date' => '2027-01-01'])->render();
+        self::assertStringContainsString('No events scheduled.', $empty);
+        self::assertStringContainsString('aria-controls="maint-day-2027-01-01"', $empty);
         $ics = $this->workflowRequest('calendar', 'GET', ['ics' => 1] + $filters)->getContent();
         self::assertStringContainsString('DTSTART:20261228T103000Z', $ics);
         self::assertStringNotContainsString('Other maintenance', $ics);
         $page = $this->workflowRequest('automation')->render();
         self::assertStringContainsString('Notification &amp; Automation Settings', $page);
+        self::assertStringContainsString('class="recipient"', $page);
         self::assertStringContainsString('Email subject', $page);
     }
 
@@ -1680,6 +1747,10 @@ final class PluginTest extends TestCase
             '/maint/power/providers'] as $text) {
             self::assertStringContainsString($text, $power);
         }
+        self::assertStringContainsString('href="tel:5550123">Outage 555-0123</a>', $power);
+        self::assertStringContainsString('href="tel:5550145">Office 555-0145</a>', $power);
+        self::assertStringContainsString('data-label="Meter ID"', $power);
+        self::assertStringContainsString('data-label="Phone numbers"', $power);
         self::assertStringNotContainsString('Fiber Co', $power);
         $circuits = $this->workflowRequest('circuits')->render();
         self::assertStringContainsString('/maint/circuits/providers', $circuits);
@@ -1881,6 +1952,7 @@ final class PluginTest extends TestCase
         $report = $this->workflowRequest('reports');
         self::assertSame(1, $report->getData()['late']);
         self::assertStringContainsString('90', $report->render());
+        self::assertStringContainsString('data-label="Minutes to close"', $report->render());
         self::assertCount(0, $this->workflowRequest('reports', 'GET', ['from' => '2026-12-29'])->getData()['records']);
         $response = $this->workflowRequest('reports', 'GET', ['csv' => 1, 'until' => '2026-12-28']);
         ob_start();

@@ -30,6 +30,7 @@ final class CalendarController {
             'technician' => 'nullable|integer',
             'status' => 'nullable|string|max:20',
         ]);
+        $filters = ViewPreferences::filters($request, 'calendar', $filters);
         $now = CarbonImmutable::now(config('app.timezone'));
         $date = CarbonImmutable::parse($filters['date'] ?? $now, config('app.timezone'))->startOfDay();
         $mode = $filters['mode'] ?? 'month';

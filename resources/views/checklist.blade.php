@@ -10,7 +10,7 @@
     <details style="margin-bottom:10px">
         <summary class="text-primary" style="cursor:pointer">{{ __('Manage checklist') }}</summary>
         @foreach ($item->tasks as $task)
-            <form method="post" action="{{ route('maint.checklist', $item->id) }}" style="margin:8px 0;overflow-wrap:anywhere">
+            <form class="maint-check" method="post" action="{{ route('maint.checklist', $item->id) }}" style="margin:8px 0;overflow-wrap:anywhere">
                 @csrf
                 <input type="hidden" name="task" value="{{ $task->id }}">
                 <input type="hidden" name="revision" value="{{ \DRP\Maint\Workflow::revision($task) }}">

@@ -1,7 +1,8 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Maintenance templates'))
 @section('content')
-<div class="panel panel-default">
+@include('maint::settings-styles')
+<div class="panel panel-default maint-settings">
     <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.templates'])</div>
     <div class="panel-body">
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:15px;margin-bottom:15px">
@@ -28,8 +29,8 @@
                     @forelse ($templates as $template)
                         <tr>
                             <th scope="row">{{ $template->name }}</th>
-                            <td>{{ $template->minutes }} {{ __('minutes') }}</td>
-                            <td style="max-width:480px;white-space:normal;overflow-wrap:anywhere">{{ \Illuminate\Support\Str::limit($template->message, 120) }}</td>
+                            <td data-label="{{ __('Duration') }}">{{ $template->minutes }} {{ __('minutes') }}</td>
+                            <td data-label="{{ __('Internal description') }}" style="max-width:480px;white-space:normal;overflow-wrap:anywhere">{{ \Illuminate\Support\Str::limit($template->message, 120) }}</td>
                             <td>
                                 <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
                                     <a class="btn btn-default btn-xs" href="{{ route('maint.templates', ['edit' => $template->id]) }}"

@@ -4,6 +4,6 @@
             @include('maint::item-details')
         </li>
     @empty
-        <li class="list-group-item text-muted">{{ $kind === 'notice' ? __('No active notices') : __('No open to-dos') }}</li>
+        <li class="list-group-item text-muted">{{ $kind === 'notice' ? __('No active notices') : __('No open tasks') }}</li>
     @endforelse
 </ul>

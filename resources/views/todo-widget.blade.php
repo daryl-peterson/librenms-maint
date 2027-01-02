@@ -29,7 +29,7 @@
                 </strong>
                 @include('maint::priority')
             </div>
-            <div class="task-text">{{ $item->message }}</div>
+            <div class="task-text"><a class="record-link" href="{{ route('maint.items.edit', $item->id) }}">{{ $item->message }}</a></div>
             @if ($item->parent_id)
                 <div style="font-size:13px">
                     <i class="fa fa-calendar" aria-hidden="true"></i> {{ __('Maintenance') }}
@@ -42,6 +42,6 @@
             </div>
         </li>
     @empty
-        <li style="--priority:#42835b">{{ __('No open to-dos') }}</li>
+        <li style="--priority:#42835b">{{ __('No open tasks') }}</li>
     @endforelse
 </ul>

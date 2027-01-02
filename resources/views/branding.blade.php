@@ -1,8 +1,9 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Public page branding'))
 @section('content')
+@include('maint::settings-styles')
 <div class="container-fluid">
-    <section class="panel panel-default" style="max-width:1080px">
+    <section class="panel panel-default maint-settings" style="max-width:1080px">
         <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.appearance'])</div>
         <div class="panel-body">
             <div class="row">
@@ -45,7 +46,7 @@
                                 @endforeach
                             </div>
                         </fieldset>
-                        <div style="margin-top:18px">
+                        <div class="settings-buttons" style="margin-top:18px">
                             <button type="submit" class="btn btn-primary">{{ __('Save branding') }}</button>
                             <button type="button" class="btn btn-default" id="maint-defaults">{{ __('Restore default colors') }}</button>
                         </div>

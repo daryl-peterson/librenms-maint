@@ -1,7 +1,8 @@
 @extends('layouts.librenmsv1')
 @section('title', $assignments ? ($power ? __('Power meter') : __('Circuit')) : ($power ? __('Power provider') : __('Circuit provider')))
 @section('content')
-<section class="panel panel-default" style="max-width:900px">
+@include('maint::editor-styles')
+<section class="panel panel-default maint-editor-panel" style="max-width:900px">
     <div class="panel-heading">@include('maint::navigation', ['current' => $listRoute])</div>
     <div class="panel-body">
         <h1 class="h4">{{ $assignments ? ($row ? ($power ? __('Edit power meter') : __('Edit circuit')) : ($power ? __('Add power meter') : __('Add circuit'))) : ($row ? ($power ? __('Edit power provider') : __('Edit circuit provider')) : ($power ? __('Add power provider') : __('Add circuit provider'))) }}</h1>
@@ -33,6 +34,8 @@
                     <div aria-live="polite">
                         @foreach ($providers as $provider)
                             <div class="well well-sm" data-provider="{{ $provider->id }}" @if ($selectedProvider != $provider->id) hidden @endif style="overflow-wrap:anywhere">
+                                <strong>{{ __('Phone numbers') }}</strong>
+                                <p>@include('maint::provider-phones')</p>
                                 <strong>{{ __('Provider website') }}</strong>
                                 @if ($provider->website)
                                     <a href="{{ $provider->website }}" target="_blank" rel="noopener noreferrer">{{ $provider->website }} ↗</a>
@@ -70,8 +73,10 @@
                     <textarea id="directory-notes" class="form-control" rows="5" maxlength="8000" name="notes" placeholder="{{ $assignments ? ($power ? __('Meter location, service panel or outage instructions') : __('Bandwidth, handoff, location or troubleshooting details')) : __('Support hours, escalation instructions or account references') }}">{{ old('notes', $row->notes ?? '') }}</textarea>
                     <p class="help-block">{{ __('For maintenance administrators only. Do not store passwords here.') }}</p>
                 </div>
-                <button class="btn btn-primary" name="action" value="save"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save') }}</button>
-                <a class="btn btn-default" href="{{ route($route) }}">{{ __('Cancel') }}</a>
+                <div class="maint-actions">
+                    <button class="btn btn-primary" name="action" value="save"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save') }}</button>
+                    <a class="btn btn-default" href="{{ route($route) }}">{{ __('Cancel') }}</a>
+                </div>
             </form>
             @if ($row)
                 <hr>

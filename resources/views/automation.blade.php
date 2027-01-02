@@ -1,7 +1,8 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Notification & Automation Settings'))
 @section('content')
-<section class="panel panel-default" style="max-width:970px">
+@include('maint::settings-styles')
+<section class="panel panel-default maint-settings" style="max-width:970px">
     <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.automation'])</div>
     <form class="panel-body" method="post" action="{{ route('maint.automation') }}">
         @csrf
@@ -10,16 +11,19 @@
         @if (isset($errors) && $errors->any())<p class="alert alert-danger">{{ $errors->first() }}</p>@endif
         @if ($failed)<p class="alert alert-warning">{{ __('Failed deliveries after retries') }} · {{ $failed }}</p>@endif
         <p>{{ __('Enable only the messages you want to send. Uses the LibreNMS scheduler and mail configuration. Messages go individually to assigned technicians or to subscribers and the customer addresses entered on each notice.') }}</p>
-        <table class="table table-condensed">
+        <table class="table table-condensed notification-events">
             <thead><tr><th>{{ __('Event') }}</th><th>{{ __('Technicians') }}</th><th>{{ __('Customers') }}</th></tr></thead>
             @foreach ($events as $code => $label)
                 <tr><td>{{ __($label) }}</td>
                     @foreach (['team','customer'] as $group)
                         <td>
                             @if ($group === 'customer' && in_array($code, ['assigned','expiry']))
-                                —
+                                <span class="text-muted unavailable">—</span>
                             @else
-                                <input type="checkbox" aria-label="{{ $group }} {{ $label }}" name="{{ $group }}[]" value="{{ $code }}" @checked(in_array($code, $rules[$group]))>
+                                <label>
+                                    <input type="checkbox" aria-label="{{ $group }} {{ $label }}" name="{{ $group }}[]" value="{{ $code }}" @checked(in_array($code, $rules[$group]))>
+                                    <span class="recipient">{{ $group === 'team' ? __('Technicians') : __('Customers') }}</span>
+                                </label>
                             @endif
                         </td>
                     @endforeach

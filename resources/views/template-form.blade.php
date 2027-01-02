@@ -1,7 +1,9 @@
 @extends('layouts.librenmsv1')
 @section('title', $editing ? __('Edit template') : __('New template'))
 @section('content')
-<div class="panel panel-default">
+@include('maint::editor-styles')
+@include('maint::settings-styles')
+<div class="panel panel-default maint-editor-panel maint-settings">
     <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.templates'])</div>
     <div class="panel-body">
         <div class="row">
@@ -38,8 +40,10 @@
                     </select>
                     <label for="body">{{ __('Customer message') }}</label>
                     <textarea class="form-control" name="body" id="body" maxlength="2000">{{ old('body', $draft['body'] ?? '') }}</textarea>
-                    <button class="btn btn-primary" style="margin-top:12px" title="{{ __('Save template') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save template') }}</button>
-                    <a class="btn btn-default" style="margin-top:12px" href="{{ route('maint.templates') }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
+                    <div class="maint-actions">
+                        <button class="btn btn-primary" style="margin-top:12px" title="{{ __('Save template') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save template') }}</button>
+                        <a class="btn btn-default" style="margin-top:12px" href="{{ route('maint.templates') }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
+                    </div>
                 </form>
             </div>
         </div>

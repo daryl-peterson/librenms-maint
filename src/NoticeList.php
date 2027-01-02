@@ -65,6 +65,7 @@ final class NoticeList {
         foreach (['search', 'device', 'technician', 'status', 'publication', 'from', 'until'] as $key) {
             $filters[$key] = is_string(request()->query($key)) ? trim(request()->query($key)) : '';
         }
+        $filters = ViewPreferences::filters(request(), 'notices', $filters);
         $counts = ['scheduled' => 0, 'working' => 0, 'overdue' => 0, 'unpublished' => 0];
         $matches = collect();
         foreach ($rows as $item) {

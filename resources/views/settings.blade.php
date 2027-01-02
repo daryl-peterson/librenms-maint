@@ -1,5 +1,6 @@
+@include('maint::settings-styles')
 <div class="col-xs-12 col-lg-6">
-    <section class="panel panel-default">
+    <section class="panel panel-default maint-settings">
         <div class="panel-heading">@include('maint::navigation', ['current' => 'plugin.settings'])</div>
         <div class="panel-body">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">

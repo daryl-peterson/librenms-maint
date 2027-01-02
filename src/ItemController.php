@@ -101,7 +101,7 @@ final class ItemController {
             'adding' => $adding,
             'label' => $kind === 'notice'
                 ? ($adding ? 'Add maintenance notice' : 'Maintenance notices')
-                : ($adding ? 'Add new to-do' : 'Open to-dos'),
+                : ($adding ? 'Add new to-do' : 'To-Do List'),
         ]);
     }
 

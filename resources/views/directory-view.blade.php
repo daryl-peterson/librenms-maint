@@ -1,7 +1,8 @@
 @extends('layouts.librenmsv1')
 @section('title', $assignments ? $row->reference : $provider->name)
 @section('content')
-<section class="panel panel-default" style="max-width:900px;overflow-wrap:anywhere">
+@include('maint::editor-styles')
+<section class="panel panel-default maint-editor-panel" style="max-width:900px;overflow-wrap:anywhere">
     <div class="panel-heading">@include('maint::navigation', ['current' => $listRoute])</div>
     <div class="panel-body">
         <a class="btn btn-default btn-sm pull-right" href="{{ route($route, $filters) }}">
@@ -30,7 +31,7 @@
         <div class="row">
             <div class="col-sm-6">
                 <strong>{{ __('Phone numbers') }}</strong>
-                <p style="white-space:pre-line">{{ $provider->phones ?: __('Not provided') }}</p>
+                <p>@include('maint::provider-phones', ['fallback' => __('Not provided')])</p>
             </div>
             <div class="col-sm-6">
                 <strong>{{ __('Website') }}</strong>

@@ -1,8 +1,9 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Maintenance progress'))
 @section('content')
+@include('maint::editor-styles')
 <div class="container-fluid">
-    <div class="panel panel-default" style="max-width:900px">
+    <div class="panel panel-default maint-editor-panel maint-progress" style="max-width:900px">
         <div class="panel-heading">@include('maint::navigation', ['current' => $item->completed_at ? 'maint.items.history' : 'maint.items.notice'])</div>
         <div class="panel-body">
             <a class="pull-right" href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ __('View public page') }} ↗</a>

@@ -1,11 +1,12 @@
 @extends('layouts.librenmsv1')
 @section('title', __($label))
 @section('content')
+@include('maint::editor-styles')
 @php($listing = ! isset($editing) && ! $adding)
 <div class="container-fluid">
     <div class="row">
         <div class="col-xs-12 {{ $listing ? '' : 'col-lg-6' }}">
-            <section class="panel panel-default">
+            <section class="panel panel-default @if (!$listing) maint-editor-panel @endif">
                 <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.items.' . $kind])</div>
                 @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
                     <div class="panel-body">
@@ -147,17 +148,21 @@
                                     @include('maint::close-warning', ['item' => (object) ['remaining' => $remaining, 'schedule_id' => $editing->schedule_id]])
                                 </fieldset>
                             @endisset
-                            <button id="maint-save" type="submit" class="btn btn-default btn-sm" style="margin-top:8px" title="{{ __('Save changes') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save changes') }}</button>
-                            <button type="button" id="maint-preview" class="btn btn-primary btn-sm" style="margin-top:8px"
-                                    data-url="{{ route('maint.items.preview', $editing->id ?? []) }}" aria-haspopup="dialog">{{ __('Save and Publish') }}</button>
-                            @isset($editing)
-                                <button type="button" id="maint-private" class="btn btn-default btn-sm" style="margin-top:8px" aria-haspopup="dialog" hidden>{{ __('Close without publishing') }}</button>
-                            @endisset
-                            <p id="maint-preview-error" class="text-danger" role="alert" hidden></p>
-                        @else
-                            <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : __('Add to-do') }}</button>
                         @endif
-                        <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
+                        <div class="maint-actions">
+                            @if ($kind === 'notice')
+                                <button id="maint-save" type="submit" class="btn btn-default btn-sm" style="margin-top:8px" title="{{ __('Save changes') }}"><i class="fa fa-save" aria-hidden="true"></i> {{ __('Save changes') }}</button>
+                                <button type="button" id="maint-preview" class="btn btn-primary btn-sm" style="margin-top:8px"
+                                        data-url="{{ route('maint.items.preview', $editing->id ?? []) }}" aria-haspopup="dialog">{{ __('Save and Publish') }}</button>
+                                @isset($editing)
+                                    <button type="button" id="maint-private" class="btn btn-default btn-sm" style="margin-top:8px" aria-haspopup="dialog" hidden>{{ __('Close without publishing') }}</button>
+                                @endisset
+                                <p id="maint-preview-error" class="text-danger" role="alert" hidden></p>
+                            @else
+                                <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px">{{ isset($editing) ? __('Save changes') : __('Add to-do') }}</button>
+                            @endif
+                            <a class="btn btn-default btn-sm" style="margin-top:8px" href="{{ route('maint.items.' . $kind) }}" title="{{ __('Cancel') }}"><i class="fa fa-times" aria-hidden="true"></i> {{ __('Cancel') }}</a>
+                        </div>
                     </form>
                     @if ($kind === 'notice')
                         @include('maint::notice-publish')

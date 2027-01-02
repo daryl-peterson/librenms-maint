@@ -1,10 +1,39 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Maintenance history'))
 @section('content')
+<style>
+    #maint-history { container-type:inline-size }
+    #maint-history .history-card { overflow-wrap:anywhere }
+    #maint-history .history-message { white-space:pre-wrap }
+    #maint-history .history-actions { margin:8px 0 0 }
+    @container (max-width:1020px) {
+        #maint-history .history-tools, #maint-history .history-actions, #maint-history .panel-footer {
+            display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+        }
+        #maint-history .history-tools .btn { flex:1 1 140px }
+        #maint-history .btn, #maint-history .panel-footer a {
+            display:inline-flex; align-items:center; justify-content:center; gap:5px;
+            min-height:44px; min-width:44px; max-width:100%; white-space:normal; font-size:14px;
+        }
+        #maint-history .list-group { margin:0 15px 15px }
+        #maint-history .history-card {
+            border:1px solid #8795a766; border-radius:6px; padding:0; margin-bottom:12px;
+        }
+        #maint-history .history-heading { background:#337ab712; padding:9px 10px; border-radius:6px 6px 0 0 }
+        #maint-history .history-heading strong { display:block }
+        #maint-history .history-heading .label { white-space:normal }
+        #maint-history .history-body { padding:0 10px }
+        #maint-history .history-dates { display:grid; gap:6px; font-size:13px }
+        #maint-history .history-dates > span:not(.history-separator) { display:grid; grid-template-columns:36% 1fr; justify-items:start; align-items:center }
+        #maint-history .history-separator { display:none }
+        #maint-history .history-actions { border-top:1px solid #8795a744; padding:9px 10px; justify-content:flex-end }
+        #maint-history .panel-footer { justify-content:center }
+    }
+</style>
 <div class="container-fluid">
     <div class="row">
         <div class="col-xs-12 col-lg-6">
-            <section class="panel panel-default">
+            <section id="maint-history" class="panel panel-default">
                 <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.items.history'])</div>
                 @if ($databaseStatus !== \DRP\Maint\MaintenanceDatabase::Ready)
                     <div class="panel-body">
@@ -13,27 +42,30 @@
                         </div>
                     </div>
                 @else
-                    <div class="panel-body">
+                    <div class="panel-body history-tools">
                         <a class="btn btn-default btn-sm" href="{{ route('maint.reports') }}">{{ __('Completion report') }}</a>
                         <a class="btn btn-default btn-sm" href="{{ route('maint.reports', ['csv' => 1]) }}"><i class="fa fa-download" aria-hidden="true"></i> {{ __('Export history CSV') }}</a>
                     </div>
                     <ul class="list-group">
                         @forelse ($history as $item)
-                            <li class="list-group-item">
-                                <p>
+                            <li class="list-group-item history-card">
+                                <p class="history-heading">
                                     <strong>{{ $item->kind === 'notice' ? __('Closed maintenance notice') : __('Completed to-do') }}</strong>
                                     @include('maint::device')
                                 </p>
-                                @if ($item->kind === 'notice')
-                                    @include('maint::window')
-                                @endif
-                                @if ($item->kind === 'notice')<strong>{{ $item->title }}</strong>@endif
-                                <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $item->message }}</p>
-                                <small class="text-muted">
-                                    {{ __('Created') }} {{ $item->created_at }} ·
-                                    <span class="label label-success">{{ __('Completed') }}</span> {{ $item->completed_at }}
-                                </small>
-                                <form method="post" action="{{ route('maint.items.reopen', $item->id) }}" style="margin-top:8px">
+                                <div class="history-body">
+                                    @if ($item->kind === 'notice')
+                                        @include('maint::window')
+                                    @endif
+                                    @if ($item->kind === 'notice')<strong>{{ $item->title }}</strong>@endif
+                                    <p class="history-message">{{ $item->message }}</p>
+                                    <small class="text-muted history-dates">
+                                        <span><strong>{{ __('Created') }}</strong> {{ $item->created_at }}</span>
+                                        <span class="history-separator"> · </span>
+                                        <span><span class="label label-success">{{ __('Completed') }}</span> {{ $item->completed_at }}</span>
+                                    </small>
+                                </div>
+                                <form method="post" action="{{ route('maint.items.reopen', $item->id) }}" class="history-actions">
                                     @csrf
                                     @if ($item->kind === 'notice')
                                         @include('maint::duplicate')
@@ -50,7 +82,7 @@
                                 </form>
                             </li>
                         @empty
-                            <li class="list-group-item text-muted">{{ __('No closed notices or completed to-dos on this page.') }}</li>
+                            <li class="list-group-item text-muted">{{ __('No closed notices or completed tasks on this page.') }}</li>
                         @endforelse
                     </ul>
                     @if ($history->hasPages())

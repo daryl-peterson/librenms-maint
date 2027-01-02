@@ -8,7 +8,7 @@
     @if ($databaseStatus === \DRP\Maint\MaintenanceDatabase::Pending)
         <p>{{ __('Back up both databases first. Upgrading applies only Maintenance migrations.') }}</p>
     @endif
-    <form method="post" action="{{ route('maint.database.test') }}">
+    <form class="settings-buttons" method="post" action="{{ route('maint.database.test') }}">
         @csrf
         <button class="btn btn-default" type="submit">{{ __('Test Migrations') }}</button>
         @if ($databaseStatus === \DRP\Maint\MaintenanceDatabase::Pending)

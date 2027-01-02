@@ -1,7 +1,8 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Maintenance reports'))
 @section('content')
-<section class="panel panel-default">
+@include('maint::settings-styles')
+<section class="panel panel-default maint-settings">
     <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.reports'])</div>
     <div class="panel-body">
         <h1 class="h4">{{ __('Completion report') }}</h1>
@@ -14,7 +15,7 @@
         <p class="help-block">{{ __('Minutes to close runs from scheduled start to recorded closure. Early closures before start are excluded from the average.') }} · {{ config('app.timezone') }}</p>
         <div class="well well-sm">
             {{ __('Closed notices') }} <strong>{{ $notices->count() }}</strong> ·
-            {{ __('Completed to-dos') }} <strong>{{ $records->count() - $notices->count() }}</strong> ·
+            {{ __('Completed tasks') }} <strong>{{ $records->count() - $notices->count() }}</strong> ·
             {{ __('Closed late') }} <strong>{{ $late }}</strong> ·
             {{ __('Average minutes to close') }} <strong>{{ $average === null ? '—' : round($average, 1) }}</strong>
         </div>
@@ -23,7 +24,7 @@
                 <thead><tr>@foreach ($headings as $heading)<th>{{ __($heading) }}</th>@endforeach</tr></thead>
                 <tbody>
                     @forelse ($records as $record)
-                        <tr>@foreach ($record as $cell)<td>{{ $cell ?? '—' }}</td>@endforeach</tr>
+                        <tr>@foreach ($record as $cell)<td data-label="{{ __($headings[$loop->index]) }}">{{ $cell ?? '—' }}</td>@endforeach</tr>
                     @empty
                         <tr><td colspan="8">{{ __('No completions in this period.') }}</td></tr>
                     @endforelse

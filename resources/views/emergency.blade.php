@@ -13,6 +13,7 @@
         small { color:#495e70 }
         nav { display:flex; gap:24px; margin:16px 0 }
         a { color:#006663 }
+        .maint-phone { display:inline-block; padding:6px 0 }
         article { background:white; border:1px solid #ccd8e0; padding:16px; margin-bottom:16px; border-radius:8px }
         h3 { margin-top:0 }
         .contacts, .entry { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px }
@@ -37,7 +38,7 @@
                 <article>
                     <h3>{{ $provider->name }}</h3>
                     <div class="contacts">
-                        <div><strong>{{ __('Phone numbers') }}</strong><span>{{ $provider->phones ?: '—' }}</span></div>
+                        <div><strong>{{ __('Phone numbers') }}</strong><span>@include('maint::provider-phones')</span></div>
                         <div><strong>{{ __('Website') }}</strong><span>{{ $provider->website ?: '—' }}</span></div>
                         @if (filled($provider->notes))
                             <div class="notes"><strong>{{ __('Provider notes') }}</strong><span>{{ $provider->notes }}</span></div>

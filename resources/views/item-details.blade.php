@@ -1,5 +1,5 @@
 @if (!$manage && $kind === 'notice')
-    <strong>{{ $item->title }}</strong>
+    <strong><a class="record-link" href="{{ route('maint.progress.show', $item->id) }}">{{ $item->title ?: __('Notice').' #'.$item->id }}</a></strong>
 @endif
 @include('maint::device')
 @if ($item->technician_id)

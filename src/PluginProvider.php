@@ -21,7 +21,7 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
  */
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
-    public const VERSION = '0.0.14';
+    public const VERSION = '0.0.15';
 
     // Keep this list aligned with routes/web.php, including the dashboard widgets.
     private const ROUTES = [
@@ -150,7 +150,7 @@ final class PluginProvider extends ServiceProvider {
         $translator->load('*', 'widgets', $locale);
         $translator->addLines([
             'widgets.maint-notices.title' => __('Active Maintenance Notices'),
-            'widgets.maint-todos.title' => __('Open To-Dos'),
+            'widgets.maint-todos.title' => __('Open To-Do List'),
         ], $locale);
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'maint');
         $this->loadRoutesFrom(__DIR__ . '/../routes/web.php');

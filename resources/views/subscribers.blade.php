@@ -1,7 +1,8 @@
 @extends('layouts.librenmsv1')
 @section('title', __('Customer subscriptions'))
 @section('content')
-<section class="panel panel-default" style="max-width:970px">
+@include('maint::settings-styles')
+<section class="panel panel-default maint-settings" style="max-width:970px">
     <div class="panel-heading">@include('maint::navigation', ['current' => 'maint.subscribers'])</div>
     <div class="panel-body">
         <h1 class="h4">{{ __('Customer subscriptions') }}</h1>
@@ -19,7 +20,7 @@
             <thead><tr><th>{{ __('Email') }}</th><th>{{ __('Subscribed') }}</th><th>{{ __('Actions') }}</th></tr></thead>
             <tbody>
                 @forelse ($subscribers as $subscriber)
-                    <tr><td>{{ $subscriber->email }}</td><td>{{ $subscriber->created_at }}</td><td>
+                    <tr><td>{{ $subscriber->email }}</td><td data-label="{{ __('Subscribed') }}">{{ $subscriber->created_at }}</td><td>
                         <form method="post" action="{{ route('maint.subscribers') }}">
                             @csrf
                             <input type="hidden" name="id" value="{{ $subscriber->id }}">
