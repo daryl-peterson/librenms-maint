@@ -27,6 +27,9 @@ span{display:block;padding:13px 18px;font-weight:650}
 span:after{content:'↗';float:right}
 footer{margin:30px 0}
 @media(max-width:700px){.grid{grid-template-columns:1fr;gap:14px}nav{gap:8px 16px}}
+#mobile .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:14px}
+#mobile img{aspect-ratio:393/852}
+#mobile span{font-size:14px;padding:10px}
 </style>
 </head>
 <body id="top">
@@ -34,7 +37,19 @@ footer{margin:30px 0}
 <main>
 <h1>Screenshot gallery</h1>
 <p>Explore v0.0.17 with fictional records. Select a preview to open the full screenshot.</p>
-<nav aria-label="Gallery sections"><a href="#work">Maintenance</a><a href="#schedule">Calendar</a><a href="#customers">Customer pages</a><a href="#circuits">Circuits</a><a href="#power">Power</a><a href="#settings">Settings</a></nav>
+<nav aria-label="Gallery sections"><a href="#mobile">Mobile</a><a href="#work">Maintenance</a><a href="#schedule">Calendar</a><a href="#customers">Customer pages</a><a href="#circuits">Circuits</a><a href="#power">Power</a><a href="#settings">Settings</a></nav>
+<section id="mobile"><h2>Mobile views</h2><div class="grid">
+<a href="screenshots/notices-mobile.png"><img class="phone" src="screenshots/notices-mobile.png" alt=""><span>Notices</span></a>
+<a href="screenshots/todo-mobile.png"><img class="phone" src="screenshots/todo-mobile.png" alt=""><span>To-Do list</span></a>
+<a href="screenshots/progress-mobile.png"><img class="phone" src="screenshots/progress-mobile.png" alt=""><span>Progress</span></a>
+<a href="screenshots/calendar-mobile.png"><img class="phone" src="screenshots/calendar-mobile.png" alt=""><span>Staff calendar</span></a>
+<a href="screenshots/public-mobile.png"><img class="phone" src="screenshots/public-mobile.png" alt=""><span>Public status</span></a>
+<a href="screenshots/public-calendar-mobile.png"><img class="phone" src="screenshots/public-calendar-mobile.png" alt=""><span>Public calendar</span></a>
+<a href="screenshots/circuits-mobile.png"><img class="phone" src="screenshots/circuits-mobile.png" alt=""><span>Circuits</span></a>
+<a href="screenshots/power-mobile.png"><img class="phone" src="screenshots/power-mobile.png" alt=""><span>Power meters</span></a>
+<a href="screenshots/meter-detail-mobile.png"><img class="phone" src="screenshots/meter-detail-mobile.png" alt=""><span>Meter details</span></a>
+<a href="screenshots/notifications-mobile.png"><img class="phone" src="screenshots/notifications-mobile.png" alt=""><span>Notifications</span></a>
+</div></section>
 <section id="work"><h2>Maintenance</h2><div class="grid">
 <a href="screenshots/notices.png"><img src="screenshots/notices.png" alt=""><span>Maintenance notices</span></a>
 <a href="screenshots/todo.png"><img src="screenshots/todo.png" alt=""><span>To-Do list</span></a>
@@ -43,12 +58,10 @@ footer{margin:30px 0}
 </div></section>
 <section id="schedule"><h2>Calendar</h2><div class="grid">
 <a href="screenshots/calendar.png"><img src="screenshots/calendar.png" alt=""><span>Monthly schedule</span></a>
-<a href="screenshots/calendar-mobile.png"><img class="phone" src="screenshots/calendar-mobile.png" alt=""><span>Selected day on mobile</span></a>
 </div></section>
 <section id="customers"><h2>Customer pages</h2><div class="grid">
 <a href="screenshots/public.png"><img src="screenshots/public.png" alt=""><span>Public maintenance status</span></a>
 <a href="screenshots/public-calendar.png"><img src="screenshots/public-calendar.png" alt=""><span>Public calendar</span></a>
-<a href="screenshots/public-calendar-mobile.png"><img class="phone" src="screenshots/public-calendar-mobile.png" alt=""><span>Public calendar on mobile</span></a>
 </div></section>
 <section id="circuits"><h2>Circuits</h2><div class="grid">
 <a href="screenshots/circuits.png"><img src="screenshots/circuits.png" alt=""><span>Circuit directory</span></a>

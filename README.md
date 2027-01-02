@@ -16,7 +16,7 @@ LibreNMS Maintenance helps administrators manage maintenance notices and device-
 
 [![Maintenance notices with status, publication and technician filters](screenshots/notices.png)](https://daryl-peterson.github.io/librenms-maint/gallery.html)
 
-[Browse all 18 screenshots](https://daryl-peterson.github.io/librenms-maint/gallery.html) · [Calendar on mobile](screenshots/calendar-mobile.png) · [Dashboard widgets](screenshots/widgets.png) · [Public status page](screenshots/public.png)
+[Browse all 26 screenshots](https://daryl-peterson.github.io/librenms-maint/gallery.html) · [10 mobile views](https://daryl-peterson.github.io/librenms-maint/gallery.html#mobile) · [Dashboard widgets](screenshots/widgets.png) · [Public status page](screenshots/public.png)
 
 ## New in v0.0.16
 
