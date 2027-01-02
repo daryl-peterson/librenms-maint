@@ -10,6 +10,7 @@
                 <div class="col-md-6">
                     <h2 class="h4">{{ __('Public maintenance page') }}</h2>
                     <p><a href="{{ route('maint.public') }}" target="_blank" rel="noopener">{{ route('maint.public') }} ↗</a></p>
+                    <p><a href="{{ route('maint.public.calendar') }}" target="_blank" rel="noopener">{{ __('Public maintenance calendar') }} ↗</a></p>
                     <p>{{ __('JSON feed') }} · <a href="{{ route('maint.feed') }}" target="_blank" rel="noopener">{{ route('maint.feed') }} ↗</a></p>
                     @if (session('branding_saved'))
                         <div class="alert alert-success" role="status">{{ session('branding_saved') }}</div>

@@ -101,7 +101,7 @@ final class PluginTest extends TestCase
         MaintenanceDatabase::upgrade();
         $controller = new ItemController($this->plugins);
         foreach (['notice' => '<switch>', 'todo' => 'Check uplink'] as $kind => $message) {
-            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['title' => '<switch>'] + self::WINDOW));
+            $response = $controller->store(Request::create('/', 'POST', compact('kind', 'message') + ['title' => $kind === 'notice' ? '<switch>' : '<uplink>'] + self::WINDOW));
             self::assertSame(route("maint.items." . $kind), $response->getTargetUrl());
         }
         $html = $this->renderItems('notice');
@@ -109,7 +109,8 @@ final class PluginTest extends TestCase
         self::assertStringNotContainsString('Check uplink', $html);
         self::assertStringNotContainsString('Add to-do', $html);
         $todos = $this->renderItems('todo');
-        self::assertStringContainsString('Check uplink', $todos);
+        self::assertStringContainsString('&lt;uplink&gt;', $todos);
+        self::assertStringNotContainsString('Check uplink', $todos);
         self::assertStringNotContainsString('&lt;switch&gt;', $todos);
         self::assertStringNotContainsString('name="message"', $todos);
         $add = $this->workflowRequest('items.todo', 'GET', ['add' => 1])->render();
@@ -211,7 +212,8 @@ final class PluginTest extends TestCase
         $db->table('maint_items')->insert(['kind' => 'todo', 'message' => 'Original task']);
         self::assertSame(MaintenanceDatabase::Pending, MaintenanceDatabase::status());
         self::assertSame(MaintenanceDatabase::Ready, MaintenanceDatabase::upgrade());
-        self::assertStringContainsString('Original task', $this->renderItems('todo'));
+        self::assertStringContainsString('To-Do #1', $this->renderItems('todo'));
+        self::assertStringContainsString('Original task', $this->workflowRequest('items.todo', 'GET', ['view' => 1])->render());
         self::assertNull($db->table('maint_items')->first()->device_id);
     }
 
@@ -309,14 +311,15 @@ final class PluginTest extends TestCase
         }
         $html = $notices->getView(request())->render();
         self::assertStringContainsString(route("maint.items.notice"), $html);
-        self::assertStringContainsString('North district', $html);
-        self::assertStringContainsString('Fiber work', $html);
-        self::assertStringContainsString('No device could be verified', $html);
+        self::assertStringContainsString('href="' . route('maint.progress.show', 1) . '">North district</a>', $html);
+        self::assertStringNotContainsString('Fiber work', $html);
+        self::assertStringNotContainsString('No device could be verified', $html);
         self::assertStringNotContainsString('Check rack', $html);
         self::assertStringNotContainsString('<form', $html);
         $html = $todos->getView(request())->render();
         self::assertStringContainsString(route("maint.items.todo"), $html);
-        self::assertStringContainsString('Check rack', $html);
+        self::assertStringNotContainsString('Check rack', $html);
+        self::assertStringContainsString(route('maint.items.todo', ['view' => 2]), $html);
         self::assertStringNotContainsString('Fiber work', $html);
         self::assertStringNotContainsString('Reminder', $html);
         $controller->complete(1);
@@ -343,7 +346,7 @@ final class PluginTest extends TestCase
         $render = function () {
             $this->app->forgetInstance(\LibreNMS\Cache\DeviceMaintenanceCache::class);
 
-            return app(\DRP\Maint\NoticeWidget::class)->getView(request())->render();
+            return $this->renderItems('notice');
         };
         self::assertStringContainsString('No maintenance window covers', $render());
         DB::table('alert_schedule')->insert([
@@ -729,13 +732,12 @@ final class PluginTest extends TestCase
             $id = $table->insertGetId(compact('kind', 'message') + ['completed_at' => now()]);
             $route = $this->app['router']->getRoutes()->match(Request::create(route('maint.items.reopen', $id), 'POST'));
             self::assertSame(route('maint.items.' . $kind), $route->run()->getTargetUrl());
-            self::assertStringContainsString($message, $this->renderItems($kind));
+            self::assertStringContainsString($message, $kind === 'notice' ? $this->renderItems($kind) : $this->workflowRequest('items.todo', 'GET', ['view' => $id])->render());
             $html = app($widget)->getView(request())->render();
-            self::assertStringContainsString($message, $html);
-            self::assertStringContainsString(route($kind === 'notice' ? 'maint.progress.show' : 'maint.items.edit', $id), $html);
-            if ($kind === 'notice') {
-                self::assertStringContainsString('Reminder', $html);
-            }
+            self::assertStringContainsString($kind === 'notice' ? "Notice #$id" : "To-Do #$id", $html);
+            self::assertStringContainsString($kind === 'notice' ? route('maint.progress.show', $id) : route('maint.items.todo', ['view' => $id]), $html);
+            self::assertStringNotContainsString($message, $html);
+            self::assertStringNotContainsString('Reminder', $html);
             self::assertStringNotContainsString($message, $controller->history(request())->render());
             $controller->reopen($id);
             self::assertNull((clone $table)->find($id)->completed_at);
@@ -1413,10 +1415,10 @@ final class PluginTest extends TestCase
         $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Inventory']);
         $table = $this->renderItems('todo');
         $widget = app(\DRP\Maint\TodoWidget::class)->getView(request())->render();
-        foreach ([$table, $widget] as $html) {
-            self::assertStringContainsString(route('maint.progress.show', 1), $html);
-            self::assertStringContainsString('Rack swap', $html);
-        }
+        self::assertStringContainsString(route('maint.progress.show', 1), $table);
+        self::assertStringContainsString('Rack swap', $table);
+        self::assertStringNotContainsString('Rack swap', $widget);
+        self::assertStringNotContainsString('Inspect', $widget);
         self::assertStringNotContainsString('Fiber repair', $widget);
         self::assertStringContainsString('id="todo-maintenance"', $table);
         self::assertStringContainsString('data-parent="none"', $table);
@@ -1465,7 +1467,7 @@ final class PluginTest extends TestCase
         $edit = $this->workflowRequest('items.edit', 'GET', [], 1)->render();
         self::assertStringContainsString('value="4" selected>Urgent', $edit);
         $widget = app(\DRP\Maint\TodoWidget::class)->getView(request())->render();
-        self::assertMatchesRegularExpression('/Urgent.*Inspect rack.*Avery.*High.*Replace battery.*Low.*Inventory/s', $widget);
+        self::assertMatchesRegularExpression('/To-Do #1.*To-Do #3.*To-Do #2/s', $widget);
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'message' => 'Invalid', 'priority' => 5]);
     }
@@ -1502,6 +1504,34 @@ final class PluginTest extends TestCase
         self::assertSame($saved, $visit([]));
         $visit(['clear' => 1]);
         self::assertSame([], $visit([]));
+    }
+
+    public function testTodoTitleAndOptionalNote(): void
+    {
+        $this->planSetup();
+        $form = $this->workflowRequest('items.todo', 'GET', ['add' => 1])->render();
+        self::assertMatchesRegularExpression('/id="todo-title".*Primary technician.*Note \(optional\)/s', $form);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'title' => 'Replace FTP server']);
+        $this->workflowRequest('items.update', 'PATCH', ['title' => 'Replace server', 'message' => 'Keep <backup>'], 1);
+        $list = $this->renderItems('todo');
+        self::assertStringContainsString('Replace server', $list);
+        self::assertStringNotContainsString('Keep &lt;backup&gt;', $list);
+        self::assertStringContainsString(route('maint.items.todo', ['view' => 1]), $list);
+        self::assertStringContainsString('aria-label="View to-do"', $list);
+        $view = $this->workflowRequest('items.todo', 'GET', ['view' => 1])->render();
+        self::assertStringNotContainsString('<textarea', $view);
+        $widget = app(\DRP\Maint\TodoWidget::class)->getView(request())->render();
+        self::assertStringContainsString('href="' . route('maint.items.todo', ['view' => 1]) . '">Replace server</a>', $widget);
+        self::assertStringNotContainsString('Keep &lt;backup&gt;', $widget);
+        self::assertStringNotContainsString(route('maint.items.edit', 1), $widget);
+        foreach ([$this->workflowRequest('items.edit', 'GET', [], 1)->render(), $view] as $html) {
+            self::assertStringContainsString('Replace server', $html);
+            self::assertStringContainsString('Keep &lt;backup&gt;', $html);
+        }
+        $this->workflowRequest('items.update', 'PATCH', ['title' => 'Replace server', 'message' => null], 1);
+        self::assertSame('', DB::connection('maint')->table('maint_items')->where('id', 1)->value('message'));
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'title' => '', 'message' => null]);
     }
 
     public function testTodoTableActionsAndFilters(): void
@@ -1644,6 +1674,60 @@ final class PluginTest extends TestCase
         self::assertStringContainsString('Notification &amp; Automation Settings', $page);
         self::assertStringContainsString('class="recipient"', $page);
         self::assertStringContainsString('Email subject', $page);
+    }
+
+    public function testAnonymousCalendarOnlyCountsLatestPublicWindows(): void
+    {
+        MaintenanceDatabase::upgrade();
+        $db = DB::connection('maint');
+        $this->allowed = false;
+        $get = function (array $query) {
+            $request = Request::create(route('maint.public.calendar'), 'GET', $query);
+            $this->app->instance('request', $request);
+
+            return $this->app['router']->getRoutes()->match($request)->run();
+        };
+        $add = function (string $kind = 'notice', $closed = null) use ($db) {
+            return $db->table('maint_items')->insertGetId(['kind' => $kind, 'title' => 'PRIVATE title',
+                'message' => 'PRIVATE note', 'completed_at' => $closed]);
+        };
+        $publish = function ($id, $start, $end, $public = true) use ($db) {
+            $db->table('maint_updates')->insert(['item_id' => $id, 'status' => 'scheduled',
+                'title' => 'Fiber <east>', 'body' => $public ? 'Public work' : 'PRIVATE draft',
+                'starts_at' => $start, 'ends_at' => $end, 'created_at' => now(), 'published' => $public]);
+        };
+        $id = $add();
+        $publish($id, '2027-01-12 10:00:00', '2027-01-12 12:00:00');
+        $start = '2027-01-31 22:00:00';
+        $end = '2027-02-02 00:00:00';
+        $publish($id, $start, $end);
+        $publish($id, $start, $end, false);
+        $publish($add(), $start, $end, false);
+        $publish($add('todo'), $start, $end);
+        $publish($add('notice', now()->subDays(8)), $start, $end);
+        $publish($add('notice', now()), '2027-01-31 20:00:00', '2027-02-01 00:00:00');
+        $month = $get(['month' => '2027-01']);
+        self::assertSame(200, $month->status());
+        self::assertStringContainsString('no-store', $month->headers->get('Cache-Control'));
+        self::assertStringContainsString('January 31, 2027 · 2 events', $month->getContent());
+        self::assertStringContainsString('January 12, 2027 · 0 events', $month->getContent());
+        self::assertStringContainsString(route('maint.public.calendar', ['day' => '2027-01-31']), $month->getContent());
+        self::assertStringNotContainsString('Fiber', $month->getContent());
+        self::assertStringNotContainsString('Public work', $month->getContent());
+        $february = $get(['month' => '2027-02'])->getContent();
+        self::assertStringContainsString('February 1, 2027 · 1 event', $february);
+        self::assertStringContainsString('February 2, 2027 · 0 events', $february);
+        $day = $get(['day' => '2027-02-01'])->getContent();
+        self::assertStringContainsString('Fiber &lt;east&gt;', $day);
+        self::assertStringContainsString('Public work', $day);
+        self::assertStringNotContainsString('PRIVATE', $month->getContent() . $day);
+        self::assertSame(1, substr_count($day, '<article>'));
+        self::assertStringContainsString('No events scheduled.', $get(['day' => '2027-02-02'])->getContent());
+        $db->table('maint_updates')->where('item_id', $id)->update(['published' => false]);
+        self::assertStringContainsString('No events scheduled.', $get(['day' => '2027-02-01'])->getContent());
+        self::assertSame(404, $get(['day' => '2027-02-29'])->status());
+        self::assertSame(404, $get(['month' => ['invalid']])->status());
+        self::assertSame(200, $get([])->status());
     }
 
     public function testPublicLinksAndCalendarRespectWithdrawal(): void

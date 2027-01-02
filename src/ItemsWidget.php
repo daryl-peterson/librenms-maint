@@ -4,6 +4,7 @@ namespace DRP\Maint;
 
 use App\Http\Controllers\Widgets\WidgetController;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
@@ -48,10 +49,14 @@ abstract class ItemsWidget extends WidgetController {
             return e(__('Open Maintenance database settings to check the connection and migrations.'));
         }
 
-        $data = ActiveItems::load(static::KIND);
         if (static::KIND === 'todo') {
-            $linked = $data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all();
-            $data['notices'] = $linked ? Workflow::noticeChoices($linked, false) : collect();
+            $data = ['todos' => DB::connection('maint')->table('maint_items')
+                ->where('kind', 'todo')->whereNull('completed_at')
+                ->orderByDesc('priority')->orderByDesc('id')->get(['id', 'title', 'priority'])];
+        } else {
+            $data = ['notices' => DB::connection('maint')->table('maint_items')
+                ->where('kind', 'notice')->whereNull('completed_at')
+                ->orderByDesc('id')->get(['id', 'title'])];
         }
 
         return view('maint::widget', $data + ['kind' => static::KIND]);

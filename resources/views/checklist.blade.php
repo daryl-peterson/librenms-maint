@@ -23,7 +23,7 @@
                 </select>
                 <button class="btn btn-xs btn-default" name="operation" value="assign" title="{{ __('Assign') }}"><i class="fa fa-user" aria-hidden="true"></i> {{ __('Assign') }}</button>
                 <button class="btn btn-xs btn-link" name="operation" value="detach" title="{{ __('Detach') }}"><i class="fa fa-unlink" aria-hidden="true"></i> {{ __('Detach') }}</button>
-                <span style="{{ $task->completed_at ? 'text-decoration:line-through' : '' }}">{{ $task->message }}</span>
+                <span style="{{ $task->completed_at ? 'text-decoration:line-through' : '' }}">@if (filled($task->title))<strong>{{ $task->title }}</strong> @endif{{ $task->message }}</span>
             </form>
         @endforeach
         <form method="post" action="{{ route('maint.checklist', $item->id) }}" style="margin:10px 0">
@@ -38,7 +38,7 @@
                 <label for="attach-{{ $item->id }}">{{ __('Existing open to-do') }}</label>
                 <select id="attach-{{ $item->id }}" name="task" class="form-control" required>
                     @foreach ($availableTasks as $candidate)
-                        <option value="{{ $candidate->id }}">#{{ $candidate->id }} · {{ \Illuminate\Support\Str::limit($candidate->message, 90) }}</option>
+                        <option value="{{ $candidate->id }}">#{{ $candidate->id }} · {{ \Illuminate\Support\Str::limit(filled($candidate->title) ? $candidate->title : $candidate->message, 90) }}</option>
                     @endforeach
                 </select>
                 <button class="btn btn-default btn-sm" name="operation" value="attach">{{ __('Attach to-do') }}</button>

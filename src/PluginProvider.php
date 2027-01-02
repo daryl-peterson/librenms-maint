@@ -21,7 +21,7 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
  */
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
-    public const VERSION = '0.0.15';
+    public const VERSION = '0.0.16';
 
     // Keep this list aligned with routes/web.php, including the dashboard widgets.
     private const ROUTES = [
@@ -33,6 +33,7 @@ final class PluginProvider extends ServiceProvider {
         'maint.branding',
         'maint.feed',
         'maint.public',
+        'maint.public.calendar',
         'widget.maint-notices',
         'widget.maint-todos',
         'maint.database.test',

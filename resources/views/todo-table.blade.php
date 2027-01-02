@@ -6,7 +6,6 @@
     #maint-todos { container-type:inline-size }
     #maint-todos .form-control { margin-top:4px; font-weight:400 }
     #maint-todos td { vertical-align:middle; overflow-wrap:anywhere }
-    #maint-todos .task { white-space:pre-wrap }
     #maint-todos th button { padding:0; font-weight:600 }
     #maint-todos th:is([aria-sort="ascending"], [aria-sort="descending"]) button { text-decoration:underline }
     #maint-todos .actions form { display:flex; justify-content:flex-end; gap:5px; margin:0 }
@@ -103,7 +102,7 @@
                     @foreach ($todos as $item)
                         <tr id="todo-{{ $item->id }}" data-parent="{{ $item->parent_id ?? 'none' }}" data-tech="{{ $item->technician_id ?? 'none' }}">
                             <td>
-                                <div class="task">{{ $item->message }}</div>
+                                <strong>{{ filled($item->title) ? $item->title : __('To-Do').' #'.$item->id }}</strong>
                             </td>
                             <td data-label="{{ __('Device') }}">
                                 @if ($item->device_id || isset($item->device_label))
@@ -125,6 +124,10 @@
                             <td class="actions text-right">
                                 <form method="post" action="{{ route('maint.items.complete', $item->id) }}">
                                     @csrf
+                                    <a class="btn btn-default btn-xs" href="{{ route('maint.items.todo', ['view' => $item->id] + request()->only('mine')) }}"
+                                       title="{{ __('View to-do') }}" aria-label="{{ __('View to-do') }}">
+                                        <i class="fa fa-eye" aria-hidden="true"></i>
+                                    </a>
                                     <a class="btn btn-default btn-xs" href="{{ route('maint.items.edit', $item->id) }}"
                                        title="{{ __('Edit to-do') }}" aria-label="{{ __('Edit to-do') }}">
                                         <i class="fa fa-pencil" aria-hidden="true"></i>

@@ -128,7 +128,7 @@ final class PlanController {
         Targets::resolve(Targets::keys($item));
         $start = CarbonImmutable::parse($item->starts_at, config('app.timezone'));
         $duration = CarbonImmutable::parse($item->ends_at, config('app.timezone'))->timestamp - $start->timestamp;
-        $tasks = (clone $items)->where('parent_id', $item->id)->where('kind', 'todo')->orderBy('id')->pluck('message')->all();
+        $tasks = (clone $items)->where('parent_id', $item->id)->where('kind', 'todo')->orderBy('id')->get(['title', 'message'])->all();
         $base = array_intersect_key((array) $item, array_flip([
             'kind',
             'title',

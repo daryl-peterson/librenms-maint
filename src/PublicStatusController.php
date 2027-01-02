@@ -2,6 +2,8 @@
 
 namespace DRP\Maint;
 
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +70,27 @@ final class PublicStatusController {
         return $this->respond($plugins, false, $id, true);
     }
 
+    public function browse(Request $request, PluginManagerInterface $plugins): Response {
+        return $this->respond($plugins, false, browse: $request);
+    }
+
+    private function calendarDate(Request $request): ?CarbonImmutable {
+        $today = CarbonImmutable::today(config('app.timezone'));
+        $params = $request->query();
+        $day = array_key_exists('day', $params);
+        $value = $day ? $params['day'] : ($params['month'] ?? $today->format('Y-m'));
+        if (!is_string($value) || ($day && isset($params['month']))) {
+            return null;
+        }
+        $date = $day ? $value : $value . '-01';
+        if (!preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/D', $date) ||
+            !checkdate((int) substr($date, 5, 2), (int) substr($date, 8), (int) substr($date, 0, 4))) {
+            return null;
+        }
+
+        return CarbonImmutable::parse($date, config('app.timezone'))->startOfDay();
+    }
+
     /**
      * Respond to the public status request.
      *
@@ -75,11 +98,12 @@ final class PublicStatusController {
      * @param bool $json
      * @param int|null $id
      * @param bool $calendar
+     * @param Request|null $browse
      * @return Response|JsonResponse
      *
      * @since 0.0.1
      */
-    private function respond(PluginManagerInterface $plugins, bool $json, ?int $id = null, bool $calendar = false): Response|JsonResponse {
+    private function respond(PluginManagerInterface $plugins, bool $json, ?int $id = null, bool $calendar = false, ?Request $browse = null): Response|JsonResponse {
         $nonce = base64_encode(random_bytes(18));
         $headers = [
             'Cache-Control' => 'no-store, private',
@@ -90,16 +114,45 @@ final class PublicStatusController {
             return $json ? new JsonResponse(['error' => 'Not found'], 404, $headers) : new Response('Not found', 404, $headers);
         }
 
+        $date = $browse ? $this->calendarDate($browse) : null;
+        if ($browse && !$date) {
+            return new Response('Invalid calendar date', 404, $headers);
+        }
+        $monthView = $browse && !$browse->has('day');
+
         try {
             if (MaintenanceDatabase::status() === MaintenanceDatabase::Ready) {
-                $rows = DB::connection('maint')->table('maint_updates as u')
+                $query = DB::connection('maint')->table('maint_updates as u')
                     ->join('maint_items as i', 'i.id', '=', 'u.item_id')
                     ->where('i.kind', 'notice')->where('u.published', true)
                     ->where(fn($query) => $query->whereNull('i.completed_at')
                         ->orWhere('i.completed_at', '>=', now()->subDays(7)))
                     ->when($id !== null, fn($query) => $query->where('i.id', $id))
-                    ->orderByDesc('u.id')
-                    ->get(['u.item_id', 'u.title', 'u.service', 'u.area', 'u.restoration_at', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
+                    ->orderByDesc('u.id');
+
+                if ($date) {
+                    // Filter the latest published window, never a private edit or an older update.
+                    $end = $monthView ? $date->addMonth() : $date->addDay();
+                    $windows = (clone $query)->reorder()->whereIn('u.id', function ($latest) {
+                        $latest->from('maint_updates')->selectRaw('MAX(id)')->where('published', true)->groupBy('item_id');
+                    })->where('u.starts_at', '<', $end)->where('u.ends_at', '>', $date);
+                    if ($monthView) {
+                        $counts = array_fill(1, $date->daysInMonth, 0);
+                        foreach ($windows->get(['u.starts_at', 'u.ends_at']) as $window) {
+                            $first = max($date, CarbonImmutable::parse($window->starts_at, $date->timezone)->startOfDay());
+                            $stop = min($end, CarbonImmutable::parse($window->ends_at, $date->timezone));
+                            for ($day = $first; $day < $stop; $day = $day->addDay()) {
+                                $counts[$day->day]++;
+                            }
+                        }
+
+                        $branding = Branding::display($plugins->getSettings(PluginProvider::NAME));
+
+                        return new Response(view('maint::public', $branding + ['month' => $date, 'counts' => $counts])->render(), 200, $headers);
+                    }
+                    $query->whereIn('u.item_id', $windows->select('u.item_id'));
+                }
+                $rows = $query->get(['u.item_id', 'u.title', 'u.service', 'u.area', 'u.restoration_at', 'u.status', 'u.impact', 'u.starts_at', 'u.ends_at', 'u.body', 'u.created_at', 'i.completed_at'])
                     ->groupBy('item_id');
                 if ($id !== null && $rows->isEmpty()) {
                     return new Response('Not found', 404, $headers);
@@ -122,12 +175,11 @@ final class PublicStatusController {
                 ));
 
                 $branding = Branding::display($plugins->getSettings(PluginProvider::NAME));
-
                 if ($json) {
                     return new JsonResponse(PublicStatusFeed::build($groups, $branding), 200, $headers);
                 }
 
-                return new Response(view('maint::public', $branding + ['nonce' => $nonce, 'single' => $id !== null, 'groups' => $groups, 'states' => ProgressController::LABELS])->render(), 200, $headers);
+                return new Response(view('maint::public', $branding + ['selectedDay' => $date, 'nonce' => $nonce, 'single' => $id !== null, 'groups' => $groups, 'states' => ProgressController::LABELS])->render(), 200, $headers);
             }
         } catch (\Throwable $error) {
             report($error);

@@ -192,10 +192,12 @@ final class Workflow {
      */
     public static function addTasks(int $id, array $tasks): void {
         foreach ($tasks as $task) {
+            $asTitle = is_string($task) && mb_strlen($task) <= 160 && !preg_match('/\p{Cc}/u', $task);
             $child = DB::connection('maint')->table('maint_items')->insertGetId([
                 'kind' => 'todo',
                 'parent_id' => $id,
-                'message' => $task,
+                'title' => $asTitle ? $task : ($task->title ?? null),
+                'message' => $asTitle ? '' : ($task->message ?? $task),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

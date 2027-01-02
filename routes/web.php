@@ -62,6 +62,7 @@ Route::middleware(['web', 'auth', 'can:plugin.admin'])
         Route::post('{id}/complete', 'complete')->whereNumber('id')->name('complete');
     });
 
+Route::get('maintenance-status/calendar', [\DRP\Maint\PublicStatusController::class, 'browse'])->name('maint.public.calendar');
 Route::get('maintenance-status/{id}', [\DRP\Maint\PublicStatusController::class, 'event'])->whereNumber('id')->name('maint.event');
 Route::get('maintenance-status/{id}/calendar.ics', [\DRP\Maint\PublicStatusController::class, 'calendar'])->whereNumber('id')->name('maint.ics');
 Route::get('maintenance-status/json', [\DRP\Maint\PublicStatusController::class, 'feed'])->name('maint.feed');

@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @unless ($preview ?? false)<meta http-equiv="refresh" content="60">@endunless
-    <title>{{ $companyName !== '' ? $companyName . ' · ' : '' }}Service maintenance</title>
+    @php($calendarPage = isset($month) || isset($selectedDay))
+    <title>{{ $companyName !== '' ? $companyName . ' · ' : '' }}{{ $calendarPage ? 'Maintenance calendar' : 'Service maintenance' }}</title>
     <style>
         *{box-sizing:border-box}
         body{margin:0;background:{{ $colors['background'] }};color:{{ $colors['text'] }};font:16px/1.55 system-ui,sans-serif}
@@ -38,6 +39,18 @@
         a,.tools button{color:{{ $colors['link'] }}}
         .tools button{border:0;background:none;padding:0;cursor:pointer;font:inherit;text-decoration:underline}
         footer{margin-top:26px;border-top:1px solid {{ $colors['border'] }};padding-top:16px}
+        .public-nav{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+        .public-nav a,.calendar-controls a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-weight:600}
+        .calendar-controls{display:flex;align-items:center;justify-content:space-between;margin:12px 0}
+        .calendar-controls h2{margin:0;text-align:center;font-size:clamp(17px,4vw,24px)}
+        .calendar-controls a,.month-grid a{background:{{ $colors['card'] }};border:1px solid {{ $colors['border'] }};border-radius:9px;text-decoration:none}
+        .calendar-controls a{min-width:44px;font-size:26px;line-height:1}
+        .month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(2px,1vw,8px);text-align:center}
+        .month-grid strong{font-size:13px;color:{{ $colors['secondary'] }}}
+        .month-grid a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:clamp(62px,12vw,92px);padding:5px 0;font-weight:600}
+        .month-grid a[aria-current],.month-grid a:hover,.calendar-controls a:hover{box-shadow:inset 0 0 0 2px {{ $colors['accent'] }}}
+        .month-grid b{background:{{ $colors['accent'] }};color:{{ $colors['card'] }};font-size:13px;line-height:21px;border-radius:12px;min-width:22px;padding:0 4px}
+        @media(max-width:480px){main{padding:14px 10px}.public-nav{font-size:14px}.tools>*{min-height:44px;display:inline-flex;align-items:center}}
     </style>
 </head>
 <body>
@@ -54,14 +67,28 @@
                 @endif
             </div>
         @endif
-        <h1>Service maintenance</h1>
+        <h1>{{ $calendarPage ? 'Maintenance calendar' : 'Service maintenance' }}</h1>
         <small>All times in {{ config('app.timezone') }} @unless ($preview ?? false)· Refreshes every minute @endunless</small>
-        @if ($single ?? false)<p><a href="{{ route('maint.public') }}">← All maintenance</a></p>@endif
+        @unless ($preview ?? false)
+            <nav class="public-nav" aria-label="Maintenance views">
+                @if ($calendarPage || ($single ?? false))<a href="{{ route('maint.public') }}">← All maintenance</a>@endif
+                @isset($selectedDay)
+                    <a href="{{ route('maint.public.calendar', ['month' => $selectedDay->format('Y-m')]) }}">Month view</a>
+                @endisset
+                @if ($calendarPage)
+                    <a href="{{ route('maint.public.calendar', ['day' => now(config('app.timezone'))->toDateString()]) }}">Today</a>
+                @else
+                    <a href="{{ route('maint.public.calendar') }}">Maintenance calendar</a>
+                @endif
+            </nav>
+        @endunless
     </header>
-    @if (!($single ?? false) && !$groups->has('In progress') && !$groups->has('Scheduled'))
+    @if ($calendarPage)
+        @include('maint::public-calendar')
+    @elseif (!($single ?? false) && !$groups->has('In progress') && !$groups->has('Scheduled'))
         <article style="margin-top:24px">No active or upcoming maintenance has been posted.</article>
     @endif
-    @foreach (['In progress', 'Scheduled', 'Completed'] as $section)
+    @foreach (isset($month) ? [] : ['In progress', 'Scheduled', 'Completed'] as $section)
         @continue(!$groups->has($section))
         <h2>{{ $section === 'Completed' ? 'Completed in the past 7 days' : $section }}</h2>
         @foreach ($groups[$section] as $events)

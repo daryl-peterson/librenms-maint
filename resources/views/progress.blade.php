@@ -16,7 +16,7 @@
             @if ($item->completed_at && $item->tasks->isNotEmpty())
                 <ul>
                     @foreach ($item->tasks as $task)
-                        <li>{{ $task->completed_at ? __('Done') : __('Open') }} · {{ $task->message }}</li>
+                        <li>{{ $task->completed_at ? __('Done') : __('Open') }} · @if (filled($task->title))<strong>{{ $task->title }}</strong> @endif{{ $task->message }}</li>
                     @endforeach
                 </ul>
             @endif

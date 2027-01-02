@@ -60,6 +60,13 @@
                                 <p class="alert alert-info">{{ __('Copy of notice') }} #{{ $copy->id }} · {{ __('Set a new window and review the targets. Recipients, automation, linked schedules and public updates are excluded.') }}</p>
                             @endisset
                             @include('maint::notice-fields', ['editing' => $editing ?? $copy ?? null])
+                        @else
+                            <div class="form-group">
+                                <label for="todo-title">{{ __('Title') }}</label>
+                                <input class="form-control" id="todo-title" name="title" maxlength="160"
+                                       @required(!isset($editing) || filled($editing->title))
+                                       placeholder="{{ __('What needs doing?') }}" value="{{ old('title', $editing->title ?? '') }}">
+                            </div>
                         @endif
                         @include('maint::assign', ['editing' => $editing ?? $copy ?? null])
                         <div class="form-group">
@@ -125,9 +132,9 @@
                                 </select>
                             </div>
                         @endif
-                        <label for="maint-{{ $kind }}">{{ $kind === 'notice' ? __('Internal Maintenance Description (Required)') : __('To-do') }}</label>
-                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" required
-                            placeholder="{{ $kind === 'notice' ? __('Describe the planned work, affected devices or services, and any instructions for technicians.') : __('What needs doing?') }}">{{ old('message', $editing->message ?? $copy->message ?? $template->message ?? '') }}</textarea>
+                        <label for="maint-{{ $kind }}">{{ $kind === 'notice' ? __('Internal Maintenance Description (Required)') : __('Note (optional)') }}</label>
+                        <textarea class="form-control" rows="3" id="maint-{{ $kind }}" name="message" maxlength="4000" @required($kind === 'notice')
+                            placeholder="{{ $kind === 'notice' ? __('Describe the planned work, affected devices or services, and any instructions for technicians.') : __('Add details or instructions for the technician.') }}">{{ old('message', $editing->message ?? $copy->message ?? $template->message ?? '') }}</textarea>
                         @if ($kind === 'notice' && ! isset($editing))
                             <label for="new-tasks">{{ __('Checklist, one task per line (optional)') }}</label>
                             <textarea class="form-control" name="tasks" id="new-tasks" maxlength="16000">{{ old('tasks', $copyTasks ?? $template->tasks ?? '') }}</textarea>

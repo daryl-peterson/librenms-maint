@@ -66,6 +66,13 @@ final class ItemController {
         }
         if ($kind === 'todo' && $status === MaintenanceDatabase::Ready) {
             $data['notices'] = Workflow::noticeChoices($data['items']->get('todo', collect())->pluck('parent_id')->filter()->unique()->all());
+            if (request()->has('view')) {
+                $id = request()->validate(['view' => 'required|integer|min:1'])['view'];
+                $item = $data['items']->get('todo', collect())->firstWhere('id', $id);
+                abort_unless($item, 404);
+
+                return view('maint::todo-view', $data + ['item' => $item]);
+            }
         }
         $duplicate = $kind === 'notice' && request()->has('duplicate');
         $adding = $duplicate || request()->boolean('add') || ($kind === 'notice' && request()->has('template'));
@@ -86,7 +93,9 @@ final class ItemController {
                 $data['template'] = null;
                 $data['extras'] = json_decode($source->targets ?? '[]', true);
                 $data['copyTasks'] = $db->table('maint_items')->where('parent_id', $source->id)->where('kind', 'todo')
-                    ->orderBy('id')->pluck('message')->implode("\n");
+                    ->orderBy('id')->get(['title', 'message'])
+                    ->map(fn ($task) => filled($task->title) ? $task->title : $task->message)
+                    ->implode("\n");
                 $name = ItemDevices::visibleNames(collect([$source]))->get($source->device_id ?? '');
                 if ($name) {
                     $data['selectedId'] = $source->device_id;
@@ -448,6 +457,8 @@ final class ItemController {
         }
         $notice = ($kind ?? $request->input('kind')) === 'notice';
         if (! $notice) {
+            $rules['title'] = ['nullable', 'string', 'max:160', 'regex:/^[^\p{Cc}]+$/u'];
+            $rules['message'] = 'required_without:title|nullable|string|max:4000';
             $rules['parent_id'] = 'sometimes|nullable|integer|min:1';
             $rules['priority'] = 'sometimes|required|integer|between:1,4';
         }
@@ -469,6 +480,9 @@ final class ItemController {
             ];
         }
         $fields = $request->validate($rules);
+        if (!$notice) {
+            $fields['message'] ??= '';
+        }
         if ($manual) {
             $fields['device_label'] = $fields['manual_label'];
             $fields['device_id'] = null;

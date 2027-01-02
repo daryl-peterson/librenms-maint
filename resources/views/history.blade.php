@@ -57,7 +57,7 @@
                                     @if ($item->kind === 'notice')
                                         @include('maint::window')
                                     @endif
-                                    @if ($item->kind === 'notice')<strong>{{ $item->title }}</strong>@endif
+                                    @if (filled($item->title))<strong>{{ $item->title }}</strong>@endif
                                     <p class="history-message">{{ $item->message }}</p>
                                     <small class="text-muted history-dates">
                                         <span><strong>{{ __('Created') }}</strong> {{ $item->created_at }}</span>

@@ -1,4 +1,4 @@
-# LibreNMS Maintenance v0.0.15
+# LibreNMS Maintenance v0.0.16
 
 By [Daryl Peterson](https://github.com/daryl-peterson)
 
@@ -6,7 +6,13 @@ By [Daryl Peterson](https://github.com/daryl-peterson)
 
 LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a [customer maintenance page](#customer-maintenance-page) with your [company name and logo](#customize-the-public-page). Internal notices, staff notes, device assignments and to-dos stay private.
 
-[Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
+[Install](#install-from-packagist) · [Update](#update-the-plugin) · [Public page](#customer-maintenance-page) · [Public calendar](#public-calendar) · [Branding](#customize-the-public-page) · [WordPress JSON feed](#public-json-feed-for-wordpress)
+
+## New in v0.0.16
+
+[Release notes](releases/v0.0.16.md) · Customers can browse a [mobile-friendly public calendar](#public-calendar) and select a date for published updates. To-Do separates titles from notes, with a read-only detail page. Compact dashboard widgets link directly to notice progress and task details.
+
+No database migration is required from v0.0.15. The public JSON feed remains at version 1.
 
 ## New in v0.0.15
 
@@ -212,7 +218,7 @@ Use the notice pencil to edit the customer-visible title, affected service and a
 
 ### Add and organize to-dos
 
-Open **Notices → To-Do → + (Add new to-do)**, enter the work in **To-do** and select **Add to-do**. You can choose a technician, device, maintenance notice and priority. Select the pencil icon on a row to open the same form with the task filled in. Save or cancel to return to the list.
+Open **Notices → To-Do → + (Add new to-do)**, enter a **Title**, optionally add a **Note**, and select **Add to-do**. You can choose a technician, device, maintenance notice and priority. The task column shows the title or a task number for older untitled entries. Select the eye icon to read the note without editing. Select the pencil icon on a row to open the same form with the task filled in. Save or cancel to return to the list.
 
 **Priority** defaults to **Normal**. Choose **Low**, **Normal**, **High** or **Urgent**. The table opens newest first. Click **Priority** to put urgent work first, then click again to reverse the order. You can also sort by task, device, technician, maintenance or creation time.
 
@@ -220,13 +226,13 @@ Open **Notices → To-Do → + (Add new to-do)**, enter the work in **To-do** an
 
 An unfinished task can stay linked to a closed notice. The label includes **Closed**. You can keep that link when editing, detach the task or move it to an open notice. Closed notices cannot receive new assignments.
 
-Select a priority count to filter the list. On narrow screens, each task appears as a card with labeled fields and touch controls. Use **Search** to match task text, devices, technicians or notice names. Combine **Technician** and **Maintenance** to narrow the results. For example, select **Unassigned** and **Standalone** to find work without a technician or a notice. Select **Clear** to reset both filters and the search. If you opened **My To-Do List**, select **Show all** to see other technicians’ work.
+Select a priority count to filter the list. On narrow screens, each task appears as a card with labeled fields and touch controls. Use **Search** to match task titles, devices, technicians or notice names. Combine **Technician** and **Maintenance** to narrow the results. For example, select **Unassigned** and **Standalone** to find work without a technician or a notice. Select **Clear** to reset both filters and the search. If you opened **My To-Do List**, select **Show all** to see other technicians’ work.
 
 Use the pencil to edit a task or the trash icon to review a deletion. **Complete** moves the task to **History** and updates any linked checklist. Select **Audit** beside the creation time to review changes.
 
 ### Schedule and verify maintenance
 
-1. On **Notices → + (Add new notice)**, enter a customer-safe **Maintenance title**. Optionally specify **Affected service** and **Affected area**. Choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Choose start and stop times in 15-minute intervals. Existing times and template durations keep their exact minutes. Enter the **Internal Maintenance Description** and select **Save changes**. The notice and widget check coverage for the current members of each assignment.
+1. On **Notices → + (Add new notice)**, enter a customer-safe **Maintenance title**. Optionally specify **Affected service** and **Affected area**. Choose a primary device or use **Additional devices, groups and locations** to select multiple targets. Choose start and stop times in 15-minute intervals. Existing times and template durations keep their exact minutes. Enter the **Internal Maintenance Description** and select **Save changes**. The Notices page checks coverage for the current members of each assignment.
 2. Expand **Details** and select **Schedule**. Review any existing or partially overlapping schedules. Choose a title and **Skip Alerts**, **Mute Alerts** or **Run Alerts**. Confirm the change to create a native one-time schedule. Review and acknowledge any conflicts before proceeding.
 3. Before the window expires, open **Schedule** again to extend the notice and native stop time together by 15, 30 or 60 minutes. An expiring suppression warning appears within 15 minutes on refresh. Use **Progress** to publish a revised customer finish time.
 4. Close the notice when the work is done. Review the linked schedule and confirm **End native maintenance now** if suppression should stop early. You can return from **History**. Closing or deleting a notice leaves the schedule in place unless you explicitly request ending it during completion.
@@ -273,10 +279,19 @@ Open **Notices → Public status page** or use the link on the Branding page. Fo
 | Page | Example URL | Access |
 | --- | --- | --- |
 | Customer status | `http://local-libre.org/maintenance-status` | Anyone who can reach the page |
+| Public calendar | `http://local-libre.org/maintenance-status/calendar` | Anyone who can reach the page |
 | Public JSON feed | `http://local-libre.org/maintenance-status/json` | Anyone who can reach the feed |
 | Branding settings | `http://local-libre.org/maint/branding` | Plugin administrators |
 
-For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose the read-only `/maintenance-status` path and, if needed, `/maintenance-status/json`. Verify the page from outside your network before sharing the link.
+For external customers, share `https://YOUR-PUBLIC-HOST/maintenance-status`. If LibreNMS is internal, configure your HTTPS reverse proxy to expose the read-only `/maintenance-status` and `/maintenance-status/calendar` paths (including query parameters) and, if needed, `/maintenance-status/json`. Verify the page from outside your network before sharing the link.
+
+### Public calendar
+
+Select **Maintenance calendar** on the customer status page. Badges count distinct notices using their latest published planned windows in the LibreNMS time zone. Overnight work counts on each day it covers. A window ending at midnight does not count on the following day.
+
+Select any date to see that day's public notices and progress updates or **No events scheduled**. Use the arrows to move between months or days. **Today** opens the current day. Share a month with `/maintenance-status/calendar?month=2027-01` or a day with `/maintenance-status/calendar?day=2027-01-15`.
+
+The calendar follows the public status page's seven-day completion policy. Private drafts, internal notes, technician assignments, tasks and withdrawn notices are excluded. Keep the administrative `/maint/calendar` private.
 
 ### Public JSON feed for WordPress
 
@@ -304,7 +319,9 @@ Version 0.0.5 adds a boolean `overdue` on each notice and an optional `impact` o
 
 The feed follows the public page's visibility rules, including the seven-day completion window. A successful response with `"notices": []` means there are no published notices to show. Treat HTTP errors as unavailable. For a 404, check the public proxy path, plugin activation and route cache. For a 503, open **Maintenance → Settings → Database → Test Migrations** and check the database connection and pending upgrades.
 
-Example server-side WordPress shortcode for a plugin file. Replace the hostname, then add `[librenms_maintenance]` to a page.
+The [Maintenance Status for LibreNMS WordPress plugin](https://github.com/daryl-peterson/maintenance-status-for-librenms) uses this feed. In builds with calendar support, use `[librenms_maintenance]` to open the list with a calendar link or `[librenms_maintenance view="calendar"]` to open the month first. Both views stay on WordPress.
+
+The example below is a standalone alternative for sites without the companion plugin. Avoid registering the same shortcode twice. Replace the hostname, then add `[librenms_maintenance]` to a page.
 
 ```php
 add_shortcode('librenms_maintenance', static function () {
@@ -365,9 +382,9 @@ Select **Reopen notice** or **Reopen to-do** to restore the original item and de
 
 ## Dashboard and maintenance reminders
 
-In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Do List**. Both widgets require plugin administrator access. Select a notice title to open Progress or a task description to edit that task. Use **Manage notices** or **Manage To-Do List** to post or close items. Completed items disappear on refresh.
+In **Edit Dashboard → Add Widgets**, select **Active Maintenance Notices** or **Open To-Do List**. Both widgets require plugin administrator access. The **Active Maintenance Notices** widget shows only open notice titles, newest first. Select a notice title to open Progress or a task title to read its note and assignment details. Use **Manage notices** or **Manage To-Do List** to post or close items. Completed items disappear on refresh.
 
-The **Open To-Do List** widget lists urgent work first, with newer tasks first within each priority. A colored accent and text badge identify each priority. Each card shows the device or task number, message, technician and creation time. For linked tasks, select the notice beside the calendar icon to open **Progress**.
+The **Open To-Do List** widget lists urgent work first, with newer tasks first within each priority. Each row shows only the clickable title and a priority color stripe. Untitled tasks use their task number. Notes appear on the read-only detail page.
 
 Select a monitored device when posting a notice to check alert coverage. Each refresh matches the full planned window to one-time and recurring LibreNMS schedules assigned directly or through a device group or location. Expand a matching schedule to see its ID, title, alert behavior and dates. Matches reflect current assignments, including in History. The reminder remains when coverage is partial, unverified or a matching schedule runs alerts. A future schedule using Skip Alerts or Mute Alerts can cover the notice before work begins.
 
