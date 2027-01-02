@@ -21,10 +21,12 @@ use LibreNMS\Interfaces\Plugins\PluginManagerInterface;
  */
 final class PluginProvider extends ServiceProvider {
     public const NAME = 'maintenance-todos';
-    public const VERSION = '0.0.17';
+    public const VERSION = '0.0.18';
 
     // Keep this list aligned with routes/web.php, including the dashboard widgets.
     private const ROUTES = [
+        'device.maintenance',
+        'maint.ports',
         'maint.automation',
         'maint.calendar',
         'maint.event',
@@ -141,6 +143,12 @@ final class PluginProvider extends ServiceProvider {
      * @since 0.0.1
      */
     public function boot(PluginManagerInterface $plugins): void {
+        // Native device pages build navigation from the host's tab registry.
+        if (property_exists(\App\View\Components\Device\PageTabs::class, 'tabsClasses')
+            && interface_exists(\LibreNMS\Interfaces\UI\DeviceTab::class)) {
+            \App\View\Components\Device\PageTabs::$tabsClasses['maintenance'] ??= DeviceMaintenance::class;
+        }
+
         $plugins->publishHook(self::NAME, MenuEntryHook::class, PluginMenu::class);
         $plugins->publishHook(self::NAME, SettingsHook::class, PluginSettings::class);
         $plugins->publishHook(self::NAME, SinglePageHook::class, PluginPage::class);

@@ -36,6 +36,27 @@
             dl > div,.rates,footer { break-inside:avoid }
             h1 {font-size:22pt}
         }
+        @if ($pdf ?? false)
+            body { padding:0; background:white; font:9.5pt/1.3 "DejaVu Sans", sans-serif; word-wrap:break-word }
+            aside { display:none }
+            article { border:0; border-top:4pt solid #00786e; border-radius:0; padding:10pt 0; margin:0 }
+            header,footer { display:block; font-size:8pt }
+            header span { float:right }
+            h1 { font-size:24pt; line-height:1.2; margin:12pt 0 4pt }
+            h2 { font-size:9pt; margin:9pt 0 4pt; page-break-after:avoid }
+            .grid { display:block }
+            .rates { display:table; width:100%; padding:8pt 12pt; margin:12pt 0; font-size:15pt }
+            .rates > div { display:table-cell; width:50% }
+            dl.grid > div,.report-details > div,.provider-details > div { display:inline-block; vertical-align:top; width:48%; margin-bottom:3pt }
+            .report-details > div strong { display:block; color:#476175; font-size:8.5pt }
+            .report-details { margin-top:8pt }
+            code { font-family:"DejaVu Sans Mono",monospace; letter-spacing:normal }
+            .grid:not(.rates) > div { margin-bottom:6pt }
+            .rates strong,dt,.caption { font-size:9pt }
+            .maint-phone { padding:0 }
+            .notes { white-space:pre-wrap; word-wrap:break-word }
+            footer { padding-top:5pt; margin-top:7pt }
+        @endif
     </style>
 </head>
 <body>
@@ -62,18 +83,21 @@
                     <div><dt>{{ __('Gateway') }}</dt><dd><code>{{ $record->gateway ?: '—' }}</code></dd></div>
                 </dl>
             @endif
+            <div class="report-details">@include('maint::resource-details')</div>
             <h2>{{ __('Provider contacts') }}</h2>
-            <div class="grid">
+            <div class="grid provider-details">
                 <div><strong class="caption">{{ __('Phone numbers') }}</strong>@include('maint::provider-phones')</div>
-                <div><strong class="caption">{{ __('Website') }}</strong>{{ $provider->website ?: '—' }}</div>
+                <div><strong class="caption">{{ __('Website') }}</strong>{{ $provider->website ?: '—' }}
+                    @if ($pdf ?? false) @include('maint::sales-contact') @endif
+                </div>
             </div>
-            @include('maint::sales-contact')
+            @unless ($pdf ?? false) @include('maint::sales-contact') @endunless
             <h2>{{ __('Notes') }}</h2>
             <div class="grid">
                 <div><strong class="caption">{{ $power ? __('Meter notes') : __('Circuit notes') }}</strong><p class="notes">{{ $record->notes ?: '—' }}</p></div>
                 <div><strong class="caption">{{ __('Provider notes') }}</strong><p class="notes">{{ $provider->notes ?: '—' }}</p></div>
             </div>
-            <footer><span>{{ $generated->format('M j, Y H:i') }} · {{ $generated->timezoneName }}</span><span>{{ $loop->iteration }} / {{ $rows->count() }}</span></footer>
+            <footer><span>{{ $generated->format('M j, Y H:i') }} · {{ $generated->timezoneName }}</span>@unless ($pdf ?? false)<span>{{ $loop->iteration }} / {{ $rows->count() }}</span>@endunless</footer>
         </article>
     @empty
         <p>{{ $power ? __('No visible power meters.') : __('No visible circuits.') }}</p>

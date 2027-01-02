@@ -30,6 +30,17 @@ final class DirectoryController {
     public function __construct(private PluginManagerInterface $plugins) {
     }
 
+    public function ports(Request $request): \Illuminate\Http\JsonResponse
+    {
+        Workflow::authorize($this->plugins);
+        $id = $request->validate(['device' => 'required|integer|min:1'])['device'];
+        abort_unless($this->authorizeDevice((int) $id), 404);
+
+        return response()->json(CircuitPorts::choices((int) $id)->map(
+            fn ($name, $id) => ['id' => $id, 'name' => $name]
+        )->values())->header('Cache-Control', 'private, no-store');
+    }
+
     /**
      * Display the list of circuits.
      *
@@ -124,8 +135,36 @@ final class DirectoryController {
                     return;
                 }
 
+                if (!$assignments && $request->has('phone_rows')) {
+                    $data = $request->validate([
+                        'phone_rows' => 'array',
+                        'phone_rows.*' => 'array:label,number',
+                        'phone_rows.*.label' => ['nullable', 'string', 'not_regex:/\R/'],
+                        'phone_rows.*.number' => ['nullable', 'string', 'not_regex:/\R/'],
+                    ]);
+                    $lines = [];
+                    $primary = $request->input('primary_phone');
+                    foreach ($data['phone_rows'] as $index => $phone) {
+                        $label = trim($phone['label'] ?? '');
+                        $number = trim($phone['number'] ?? '');
+                        if ($label !== '' && $number === '') {
+                            throw ValidationException::withMessages(['phones' => __('Enter a phone number for each label.')]);
+                        }
+                        if ($number !== '') {
+                            $lines[$index] = $label === '' ? $number : "$label - $number";
+                        }
+                    }
+                    if (is_scalar($primary) && isset($lines[$primary])) {
+                        $lines = [$primary => $lines[$primary]] + $lines;
+                    }
+                    $request->merge(['phones' => implode("\n", $lines)]);
+                }
                 $fields = $request->validate(['notes' => 'nullable|string|max:8000'] + ($assignments ? [
                     'reference' => 'required|string|max:160',
+                    'account_number' => 'nullable|string|max:100',
+                    'service_address' => 'nullable|string|max:255',
+                    'provider_ticket' => 'nullable|string|max:100',
+                    'contract_expires' => 'nullable|date_format:Y-m-d',
                     'provider_id' => 'required|integer|min:1',
                     'device_id' => 'nullable|integer|min:1',
                 ] : [
@@ -143,6 +182,9 @@ final class DirectoryController {
                                 $fail(__('Enter an IPv4 or IPv6 address with an optional prefix length.'));
                             }
                         }],
+                        'port_id' => 'nullable|integer|min:1',
+                        'circuit_type' => 'nullable|string|max:80',
+                        'circuit_role' => 'nullable|in:Primary,Backup,Redundant',
                         'gateway' => 'nullable|ip|max:45',
                         'link_speed_mbps' => 'nullable|integer|between:100,400000',
                         'purchased_mbps' => 'nullable|integer|between:1,400000',
@@ -157,6 +199,12 @@ final class DirectoryController {
                         'sales_email' => 'nullable|string|email|max:254',
                     ]);
                 }
+                if ($assignments && $power) {
+                    $fields += $request->validate(['location_id' => 'nullable|integer|min:1']);
+                    if (!empty($fields['location_id']) && PowerLocations::visible([(int) $fields['location_id']])->isEmpty()) {
+                        throw ValidationException::withMessages(['location_id' => __('Choose an available location.')]);
+                    }
+                }
                 $unique = clone $table;
                 $key = $assignments ? 'reference' : 'name';
                 $fields[$key] = trim($fields[$key]);
@@ -166,6 +214,17 @@ final class DirectoryController {
                         $device = Device::find($fields['device_id']);
                         if (!$device || Gate::denies('view', $device)) {
                             throw ValidationException::withMessages(['device_id' => __('Choose an available device.')]);
+                        }
+                    }
+                    if (!$power) {
+                        if (!empty($fields['port_id'])) {
+                            $port = \App\Models\Port::where('device_id', $fields['device_id'])
+                                ->where('deleted', 0)->find($fields['port_id']);
+                            if (!$fields['device_id'] || !$port || Gate::denies('view', $port)) {
+                                throw ValidationException::withMessages(['port_id' => __('Choose an available interface on the assigned device.')]);
+                            }
+                        } elseif ((int) ($row->device_id ?? 0) !== (int) $fields['device_id'] || array_key_exists('port_id', $fields)) {
+                            $fields['port_id'] = null;
                         }
                     }
                     if (!$db->table($providerTable)->lockForUpdate()->find($fields['provider_id'])) {
@@ -199,7 +258,14 @@ final class DirectoryController {
             'provider' => 'nullable|integer|min:1',
             'device' => 'nullable|integer|min:1',
             'search' => 'nullable|string|max:160',
+            'sort' => 'in:reference,device,location,provider,phone,contract',
+            'location' => 'nullable|integer|min:1',
+            'direction' => 'in:asc,desc',
+            'page' => 'integer|min:1|max:1000000',
         ]);
+        if (!$request->hasAny(['view', 'add', 'edit'])) {
+            $filters = ViewPreferences::filters($request, $route, $filters);
+        }
         $providers = $db->table($providerTable)->orderBy('name')->get()->keyBy('id');
         $listLabel = $power ? __('Power meters') : __('Circuits');
         $providerLabel = $power ? __('Power providers') : __('Circuit providers');
@@ -210,6 +276,12 @@ final class DirectoryController {
             $device = $assignments ? $this->authorizeDevice($row->device_id) : null;
             $provider = $assignments ? $providers->get($row->provider_id) : $row;
             abort_unless($provider, 404);
+            if ($device && !$power) {
+                CircuitPorts::attach(collect([$row]), collect([$device->device_id => $device->hostname]));
+            }
+            if ($assignments && $power) {
+                PowerLocations::attach(collect([$row]));
+            }
             unset($filters['view']);
 
             return view('maint::directory-view', compact('row', 'device', 'provider', 'filters') + $base);
@@ -226,10 +298,19 @@ final class DirectoryController {
                 }
             }
 
-            return view('maint::directory-form', $base + compact('row', 'device'));
+            $selectedPort = $request->old('port_id', $row->port_id ?? null);
+            $portLabel = null;
+            if (!$power && $device && $selectedPort) {
+                $portLabel = CircuitPorts::choices($device->device_id)->get($selectedPort);
+            }
+
+            $locations = $power && $assignments ? PowerLocations::visible() : collect();
+
+            return view('maint::directory-form', $base + compact('row', 'device', 'portLabel', 'selectedPort', 'locations'));
         }
 
         $filterDevice = null;
+        $locations = $power && $assignments ? PowerLocations::visible() : collect();
         if ($assignments) {
             if (!empty($filters['provider'])) {
                 $table->where('provider_id', $filters['provider']);
@@ -238,7 +319,14 @@ final class DirectoryController {
                 $filterDevice = $this->authorizeDevice((int) $filters['device']);
                 $table->where('device_id', $filters['device']);
             }
+            if ($power && !empty($filters['location'])) {
+                abort_unless($locations->has((int) $filters['location']), 404);
+                $table->where('location_id', $filters['location']);
+            }
             [$rows, $devices] = $this->visibleAssignments($table);
+            if ($power) {
+                PowerLocations::attach($rows);
+            }
         } else {
             $rows = $providers;
             $devices = collect();
@@ -249,6 +337,14 @@ final class DirectoryController {
                 $provider = $assignments ? $providers->get($row->provider_id) : $row;
                 $text = implode(' ', [
                     $row->reference ?? '',
+                    $row->account_number ?? '',
+                    $row->service_address ?? '',
+                    $row->provider_ticket ?? '',
+                    $row->contract_expires ?? '',
+                    $row->circuit_type ?? '',
+                    $row->circuit_role ?? '',
+                    $row->interface_name ?? '',
+                    $row->location_name ?? '',
                     $devices->get($row->device_id ?? 0),
                     $provider->name,
                     isset($provider->asn) ? 'AS' . $provider->asn : '',
@@ -267,7 +363,25 @@ final class DirectoryController {
             });
         }
 
-        return view('maint::directory', $base + compact('rows', 'devices', 'filterDevice'));
+        $sort = $filters['sort'] ?? ($assignments ? 'reference' : 'provider');
+        $descending = ($filters['direction'] ?? 'asc') === 'desc';
+        $rows = $rows->sortBy(function ($row) use ($sort, $devices, $assignments, $providers) {
+            $provider = $assignments ? $providers->get($row->provider_id) : $row;
+            return match ($sort) {
+                'device' => $devices->get($row->device_id ?? 0, ''),
+                'location' => $row->location_name ?? '',
+                'phone' => strtok($provider->phones ?? '', "\r\n") ?: '',
+                'contract' => $row->contract_expires ?? '',
+                'reference' => $row->reference ?? $provider->name,
+                default => $provider->name,
+            };
+        }, SORT_NATURAL | SORT_FLAG_CASE, $descending);
+        $total = $rows->count();
+        $pages = max(1, (int) ceil($total / 25));
+        $page = min($pages, (int) ($filters['page'] ?? 1));
+        $rows = $rows->forPage($page, 25);
+
+        return view('maint::directory', $base + compact('rows', 'devices', 'filterDevice', 'locations', 'sort', 'descending', 'total', 'pages', 'page'));
     }
 
     /**
@@ -288,6 +402,8 @@ final class DirectoryController {
             $rows = $rows->reject(fn($row) => $hidden->contains($row->device_id));
         }
 
+        CircuitPorts::attach($rows, $devices);
+
         return [$rows, $devices];
     }
 
@@ -302,10 +418,21 @@ final class DirectoryController {
         Workflow::authorize($this->plugins);
         $db = DB::connection('maint');
         $generated = now(config('app.timezone'));
+        $pdf = $request->has('format');
+        abort_if($pdf && $request->query('format') !== 'pdf', 404);
+        abort_if($pdf && (!$request->hasAny(['circuit', 'meter']) || $request->has('power_providers')), 404);
+        if ($request->has('power_providers')) {
+            abort_if($request->input('power_providers') !== 'all' || $request->hasAny(['circuit', 'meter']), 404);
+            $providers = $db->table('maint_power_providers')->orderBy('name')->get();
+            $html = view('maint::power-provider-export', compact('providers', 'generated'))->render();
+
+            return $this->download($html, 'power-providers-' . $generated->format('Y-m-d-His') . '.html');
+        }
         if ($request->hasAny(['circuit', 'meter'])) {
             abort_if($request->has(['circuit', 'meter']), 404);
             $power = $request->has('meter');
             $scope = $request->query($power ? 'meter' : 'circuit');
+            abort_if($pdf && $scope === 'all', 404);
             $query = $db->table($power ? 'maint_power_meters' : 'maint_circuits');
             if ($scope !== 'all') {
                 abort_unless(is_string($scope) && preg_match('/^[1-9][0-9]*$/D', $scope), 404);
@@ -313,17 +440,38 @@ final class DirectoryController {
             }
             [$rows, $devices] = $this->visibleAssignments($query);
             abort_if($scope !== 'all' && $rows->isEmpty(), 404);
+            if ($power) {
+                PowerLocations::attach($rows);
+            }
             $providers = $db->table($power ? 'maint_power_providers' : 'maint_circuit_providers')->whereIn('id', $rows->pluck('provider_id')->unique())
                 ->get()->keyBy('id');
-            $html = view('maint::assignment-export', compact('power', 'rows', 'devices', 'providers', 'generated'))->render();
+            $html = view('maint::assignment-export', compact('power', 'rows', 'devices', 'providers', 'generated', 'pdf'))->render();
 
             $prefix = $power ? 'power-meters' : 'circuits';
-            return $this->download($html, "$prefix-$scope-" . $generated->format('Y-m-d-His') . '.html');
+            $filename = "$prefix-$scope-" . $generated->format('Y-m-d-His');
+            if ($pdf) {
+                $options = new \Dompdf\Options();
+                $options->setDefaultFont('DejaVu Sans');
+                $options->setIsRemoteEnabled(false);
+                $options->setIsPhpEnabled(false);
+                $options->setIsJavascriptEnabled(false);
+                $document = new \Dompdf\Dompdf($options);
+                $document->setPaper('letter');
+                $document->loadHtml($html, 'UTF-8');
+                $document->render();
+
+                return $this->download($document->output(), $filename . '.pdf', 'application/pdf');
+            }
+
+            return $this->download($html, $filename . '.html');
         }
 
         $sections = [];
         foreach (['circuits' => 'circuit', 'power_meters' => 'power'] as $table => $type) {
             [$rows, $devices] = $this->visibleAssignments($db->table('maint_' . $table));
+            if ($type === 'power') {
+                PowerLocations::attach($rows);
+            }
             $providers = $db->table('maint_' . $type . '_providers')->orderBy('name')->get();
             $sections[$type] = [
                 'title' => $type === 'power' ? __('Power meters') : __('Circuits'),
@@ -339,9 +487,9 @@ final class DirectoryController {
         return $this->download($html, $filename);
     }
 
-    private function download(string $html, string $filename): \Illuminate\Http\Response {
-        return new \Illuminate\Http\Response($html, 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
+    private function download(string $content, string $filename, string $contentType = 'text/html; charset=UTF-8'): \Illuminate\Http\Response {
+        return new \Illuminate\Http\Response($content, 200, [
+            'Content-Type' => $contentType,
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',

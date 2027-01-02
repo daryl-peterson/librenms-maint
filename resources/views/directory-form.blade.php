@@ -23,7 +23,7 @@
                     </div>
                     <div class="form-group">
                         <label for="provider">{{ ($power ? __('Power provider') : __('Circuit provider')) }}</label>
-                        @php($selectedProvider = old('provider_id', $row->provider_id ?? $filters['provider'] ?? null))
+                        @php $selectedProvider = old('provider_id', $row->provider_id ?? $filters['provider'] ?? null); @endphp
                         <select id="provider" name="provider_id" class="form-control" required>
                             <option value="">{{ __('Select provider') }}</option>
                             @foreach ($providers as $provider)
@@ -58,23 +58,50 @@
                             @if ($device)<option value="{{ $device->device_id }}" selected>{{ $device->hostname }}</option>@endif
                         </select>
                     </div>
+                    @if ($power)
+                        <div class="form-group">
+                            <label for="power-location">{{ __('Location (optional)') }}</label>
+                            <select id="power-location" name="location_id" class="form-control">
+                                <option value="">{{ __('Unassigned') }}</option>
+                                @foreach ($locations as $id => $name)
+                                    <option value="{{ $id }}" @selected((string) old('location_id', $row->location_id ?? $filters['location'] ?? '') === (string) $id)>{{ $name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+                    @include('maint::resource-fields')
                     @unless ($power)
                         <div class="row">
-                            <div class="form-group col-sm-6">
-                                <label for="link-speed">{{ __('Physical link speed (Mbps)') }}</label>
-                                <input class="form-control" type="number" id="link-speed" name="link_speed_mbps" min="100" max="400000" list="link-speeds" placeholder="10000" value="{{ old('link_speed_mbps', $row->link_speed_mbps ?? '') }}" aria-describedby="speed-help">
-                                <datalist id="link-speeds">
-                                    @foreach ([100, 1000, 2500, 5000, 10000, 25000, 40000, 50000, 100000, 200000, 400000] as $speed)
-                                        <option value="{{ $speed }}">{{ $speed >= 1000 ? ($speed / 1000).' Gbps' : $speed.' Mbps' }}</option>
-                                    @endforeach
-                                </datalist>
-                                <small class="help-block" id="speed-help">{{ __('Port capacity from 100 Mbps to 400 Gbps. Enter 10000 for a 10 Gbps port.') }}</small>
-                            </div>
-                            <div class="form-group col-sm-6">
-                                <label for="purchased-bandwidth">{{ __('Purchased bandwidth (Mbps)') }}</label>
-                                <input class="form-control" type="number" id="purchased-bandwidth" name="purchased_mbps" min="1" max="400000" placeholder="500" value="{{ old('purchased_mbps', $row->purchased_mbps ?? '') }}" aria-describedby="bandwidth-help">
-                                <small class="help-block" id="bandwidth-help">{{ __('Speed on your provider contract. Enter 500 for a 500 Mbps service.') }}</small>
-                            </div>
+                            @php
+                                $ports = [100, 1000, 2500, 5000, 10000, 25000, 40000, 50000, 100000, 200000, 400000];
+                                $rates = [
+                                    'link_speed_mbps' => [__('Physical link speed'), __('Maximum speed of the port.'), $ports],
+                                    'purchased_mbps' => [__('Purchased bandwidth'), __('Service rate on your provider contract.'),
+                                        [1, 5, 10, 20, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 750, 800, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 40000, 50000, 100000, 200000, 400000]],
+                                ];
+                            @endphp
+                            @foreach ($rates as $field => [$label, $help, $options])
+                                @php
+                                    $value = old($field, $row->$field ?? '');
+                                    $custom = filled($value) && !in_array((string) $value, array_map('strval', $options), true);
+                                @endphp
+                                <div class="form-group col-sm-6">
+                                    <label for="{{ $field }}">{{ $label }}</label>
+                                    <select class="form-control" id="{{ $field }}" data-rate="{{ $field }}" @unless($custom) name="{{ $field }}" @endunless aria-describedby="{{ $field }}-help">
+                                        <option value="">{{ __('Not specified') }}</option>
+                                        @foreach ($options as $speed)
+                                            <option value="{{ $speed }}" @selected((string) $value === (string) $speed)>{{ $speed >= 1000 ? ($speed / 1000).' Gbps' : $speed.' Mbps' }}</option>
+                                        @endforeach
+                                        <option value="custom" @selected($custom)>{{ __('Custom (Mbps)') }}</option>
+                                    </select>
+                                    <div id="{{ $field }}-custom" @unless($custom) hidden @endunless>
+                                        <label for="{{ $field }}-input">{{ $label }} (Mbps)</label>
+                                        <input class="form-control" type="number" id="{{ $field }}-input" name="{{ $field }}"
+                                               min="{{ $options[0] }}" max="400000" value="{{ $custom ? $value : '' }}" required @disabled(!$custom)>
+                                    </div>
+                                    <small class="help-block" id="{{ $field }}-help">{{ $help }}</small>
+                                </div>
+                            @endforeach
                         </div>
                         <div class="row">
                             <div class="form-group col-sm-6">
@@ -116,10 +143,7 @@
                             </div>
                         </div>
                     </fieldset>
-                    <div class="form-group">
-                        <label for="provider-phones">{{ __('Phone numbers') }}</label>
-                        <textarea id="provider-phones" class="form-control" rows="3" name="phones" maxlength="2000" placeholder="{{ __('Enter one per line, e.g. Support (555) 010-1234 ext. 2') }}">{{ old('phones', $row->phones ?? '') }}</textarea>
-                    </div>
+                    @include('maint::provider-phone-fields')
                     <div class="form-group">
                         <label for="provider-website">{{ __('Website or support portal') }}</label>
                         <input id="provider-website" class="form-control" type="url" name="website" maxlength="2048" placeholder="https://example.com/support" value="{{ old('website', $row->website ?? '') }}">
@@ -156,6 +180,18 @@
     <script>
         $(function () {
             const provider = document.getElementById('provider');
+            provider.form.querySelectorAll('select[data-rate]').forEach(select => {
+                const group = document.getElementById(select.dataset.rate + '-custom');
+                const input = group.querySelector('input');
+                function syncRate() {
+                    const custom = select.value === 'custom';
+                    group.hidden = input.disabled = !custom;
+                    if (custom) select.removeAttribute('name');
+                    else select.name = input.name;
+                }
+                select.addEventListener('change', syncRate);
+                syncRate();
+            });
             function showProvider() {
                 provider.form.querySelectorAll('[data-provider]').forEach(panel => {
                     panel.hidden = panel.dataset.provider !== provider.value;

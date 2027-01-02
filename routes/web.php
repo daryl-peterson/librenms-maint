@@ -4,7 +4,11 @@ use DRP\Maint\DatabaseUpgradeController;
 use DRP\Maint\SettingsController;
 use Illuminate\Support\Facades\Route;
 
+Route::middleware(['web', 'auth', 'can:plugin.admin'])->get('maint/{device}/maintenance', \DRP\Maint\DeviceMaintenance::class)
+    ->whereNumber('device')->name('device.maintenance');
+
 Route::middleware(['web', 'auth', 'can:plugin.admin'])->prefix('maint')->name('maint.')->group(function (): void {
+    Route::get('ports', [\DRP\Maint\DirectoryController::class, 'ports'])->name('ports');
     Route::match(['get', 'post'], 'circuits', [\DRP\Maint\DirectoryController::class, 'circuits'])->name('circuits');
     Route::match(['get', 'post'], 'circuits/providers', [\DRP\Maint\DirectoryController::class, 'circuitProviders'])->name('circuit-providers');
     Route::match(['get', 'post'], 'power', [\DRP\Maint\DirectoryController::class, 'power'])->name('power');

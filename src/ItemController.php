@@ -76,6 +76,12 @@ final class ItemController {
         }
         $duplicate = $kind === 'notice' && request()->has('duplicate');
         $adding = $duplicate || request()->boolean('add') || ($kind === 'notice' && request()->has('template'));
+        if ($adding && !$duplicate && request()->filled('device')) {
+            $device = Device::findOrFail(request()->integer('device'));
+            Gate::authorize('view', $device);
+            $data['selectedId'] = $device->device_id;
+            $data['selectedName'] = $device->hostname;
+        }
         if (!$adding && $kind === 'notice' && $status === MaintenanceDatabase::Ready) {
             $data += NoticeList::filter($data['items']->get('notice', collect()), $data['devices'], $data['technicians']);
         }

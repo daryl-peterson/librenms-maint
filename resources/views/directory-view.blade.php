@@ -9,8 +9,10 @@
             <i class="fa fa-arrow-left" aria-hidden="true"></i> {{ __('Back to list') }}
         </a>
         @if ($assignments)
-            <a class="btn btn-primary btn-sm" download href="{{ route('maint.resources.export', [($power ? 'meter' : 'circuit') => $row->id]) }}" title="{{ $power ? __('Download power meter details and private notes') : __('Download circuit details and private notes') }}">
-                <i class="fa fa-download" aria-hidden="true"></i> {{ $power ? __('Export power meter') : __('Export circuit') }}
+            @php($exportLabel = $power ? __('Export power meter') : __('Export circuit'))
+            <a class="btn btn-default btn-sm" download href="{{ route('maint.resources.export', [($power ? 'meter' : 'circuit') => $row->id]) }}"
+               title="{{ $exportLabel }}" aria-label="{{ $exportLabel }}">
+                <i class="fa fa-download" aria-hidden="true"></i>
             </a>
         @endif
         <h1 class="h4">
@@ -28,6 +30,7 @@
                     {{ $row->device_id ? __('Device unavailable') : __('Unassigned') }}
                 @endif
             </p>
+            @include('maint::resource-details', ['record' => $row])
             @unless ($power)
                 @include('maint::circuit-capacity', ['circuit' => $row])
                 <p><strong>{{ __('Our interface IP') }}</strong> · {{ $row->interface_ip ?: '—' }}</p>

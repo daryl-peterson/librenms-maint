@@ -57,6 +57,7 @@
                                 <div><strong>{{ __('Our interface IP') }}</strong><span>{{ $record->interface_ip ?: '—' }}</span></div>
                                 <div><strong>{{ __('Gateway') }}</strong><span>{{ $record->gateway ?: '—' }}</span></div>
                             @endif
+                            @include('maint::resource-details')
                             @if (filled($record->notes))
                                 <div class="notes"><strong>{{ $type === 'power' ? __('Meter notes') : __('Circuit notes') }}</strong><span>{{ $record->notes }}</span></div>
                             @endif

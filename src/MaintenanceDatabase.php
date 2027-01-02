@@ -47,6 +47,10 @@ enum MaintenanceDatabase: string {
 
     private const PRIORITY = '2026_12_30_000003_add_todo_priority';
 
+    private const POWER_LOCATIONS = '2027_01_02_000002_add_power_locations';
+
+    private const RESOURCES = '2027_01_02_000001_add_resource_details';
+
     private const POWER_SALES = '2027_01_01_000006_add_power_provider_sales';
 
     private const CAPACITY = '2027_01_01_000005_add_circuit_capacity_and_sales';
@@ -114,8 +118,16 @@ enum MaintenanceDatabase: string {
             $network = in_array(self::NETWORK, $ran, true);
             $capacity = in_array(self::CAPACITY, $ran, true);
             $powerSales = in_array(self::POWER_SALES, $ran, true);
+            $resources = in_array(self::RESOURCES, $ran, true);
+            $shared = ['account_number', 'service_address', 'provider_ticket', 'contract_expires'];
+            $powerLocations = in_array(self::POWER_LOCATIONS, $ran, true);
             if (
-                ! in_array(self::POWER_SALES, $files, true) || ($powerSales && !$capacity)
+                !in_array(self::POWER_LOCATIONS, $files, true) || ($powerLocations && !$resources)
+                || ($power && $schema->hasColumn('maint_power_meters', 'location_id')) !== $powerLocations
+                || !in_array(self::RESOURCES, $files, true) || ($resources && !$powerSales)
+                || ($power && $schema->hasColumns('maint_power_meters', $shared)) !== $resources
+                || ($power && $schema->hasColumns('maint_circuits', [...$shared, 'port_id', 'circuit_type', 'circuit_role'])) !== $resources
+                || ! in_array(self::POWER_SALES, $files, true) || ($powerSales && !$capacity)
                 || ($power && $schema->hasColumns('maint_power_providers', ['sales_name', 'sales_phone', 'sales_email'])) !== $powerSales
                 || ! in_array(self::CAPACITY, $files, true) || ($capacity && !$network)
                 || ($network && $schema->hasColumns('maint_circuits', ['link_speed_mbps', 'purchased_mbps'])) !== $capacity

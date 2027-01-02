@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LibreNMS Maintenance v0.0.17 · Project guide</title>
+<title>LibreNMS Maintenance v0.0.18 · Project guide</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#20374a;background:#f6f9fb;font:16px/1.65 system-ui,sans-serif}
@@ -39,10 +39,11 @@ li{margin-bottom:8px}
 <header><div><strong>LibreNMS Maintenance · Project guide</strong><a href="gallery.html">Screenshot gallery</a><a href="https://github.com/daryl-peterson/librenms-maint">View on GitHub ↗</a></div></header>
 <main>
 <nav aria-label="Contents"><ul>
-<li><a href="#librenms-maintenance-v0017" id="toc-librenms-maintenance-v0017">LibreNMS Maintenance v0.0.17</a>
+<li><a href="#librenms-maintenance-v0018" id="toc-librenms-maintenance-v0018">LibreNMS Maintenance v0.0.18</a>
 <ul>
+<li><a href="#new-in-v0018" id="toc-new-in-v0018">New in v0.0.18</a></li>
 <li><a href="#new-in-v0017" id="toc-new-in-v0017">New in v0.0.17</a></li>
-<li><a href="#new-in-v0016" id="toc-new-in-v0016">New in v0.0.16</a></li>
+<li><a href="#planned-for-the-next-release" id="toc-planned-for-the-next-release">Planned for the next release</a></li>
 <li><a href="#install-from-packagist" id="toc-install-from-packagist">Install from Packagist</a></li>
 <li><a href="#enable-and-configure" id="toc-enable-and-configure">Enable and configure</a></li>
 <li><a href="#update-the-plugin" id="toc-update-the-plugin">Update the plugin</a></li>
@@ -56,20 +57,25 @@ li{margin-bottom:8px}
 <li><a href="#development" id="toc-development">Development</a></li>
 </ul></li>
 </ul></nav>
-<article><h1 id="librenms-maintenance-v0017">LibreNMS Maintenance v0.0.17</h1>
+<article><h1 id="librenms-maintenance-v0018">LibreNMS Maintenance v0.0.18</h1>
 <p>By <a href="https://github.com/daryl-peterson">Daryl Peterson</a></p>
 <p><a href="https://github.com/sponsors/daryl-peterson"><img src="https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a> <a href="https://buymeacoffee.com/daryl.peterson"><img src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me a Coffee" /></a></p>
 <p>LibreNMS Maintenance helps administrators manage maintenance notices and device-specific to-dos. Publish scheduled work and progress updates on a <a href="#customer-maintenance-page">customer maintenance page</a> with your <a href="#customize-the-public-page">company name and logo</a>. Internal notices, staff notes, device assignments and to-dos stay private.</p>
 <p><a href="https://daryl-peterson.github.io/librenms-maint/gallery.html">Screenshot gallery</a> · <a href="#install-from-packagist">Install</a> · <a href="#update-the-plugin">Update</a> · <a href="#customer-maintenance-page">Public page</a> · <a href="#public-calendar">Public calendar</a> · <a href="#customize-the-public-page">Branding</a> · <a href="#public-json-feed-for-wordpress">WordPress JSON feed</a></p>
+<h2 id="new-in-v0018">New in v0.0.18</h2>
+<p><a href="releases/v0.0.18.md">Release notes</a> · See open work and provider contacts on the device <strong>Maintenance</strong> tab. Link circuits to interfaces and meters to devices or locations. Choose a primary provider phone number and download a single circuit or meter as a PDF from its row.</p>
+<p><strong>Database upgrade required from v0.0.17.</strong> Update through Composer, then <a href="#after-updating">apply the two migrations</a>.</p>
+<p><a href="https://daryl-peterson.github.io/librenms-maint/gallery.html"><img src="screenshots/power.png" alt="Power meter directory showing location, sortable headings and PDF export actions" /></a></p>
+<p><a href="https://daryl-peterson.github.io/librenms-maint/gallery.html">Browse the screenshot gallery</a> · <a href="https://daryl-peterson.github.io/librenms-maint/gallery.html#mobile">Mobile views</a></p>
 <h2 id="new-in-v0017">New in v0.0.17</h2>
 <p><a href="releases/v0.0.17.md">Release notes</a> · Track circuit addresses, provider ASNs, physical link speeds and purchased bandwidth. Save sales contacts for circuit and power providers and <a href="#circuit-and-power-meter-reports">export private reports</a> for offline use.</p>
 <p><strong>Database upgrade required.</strong> Back up both databases before updating, then <a href="#after-updating">apply the three migrations</a>.</p>
-<p><a href="https://daryl-peterson.github.io/librenms-maint/gallery.html"><img src="screenshots/notices.png" alt="Maintenance notices with status, publication and technician filters" /></a></p>
-<p><a href="https://daryl-peterson.github.io/librenms-maint/gallery.html">Browse all 26 screenshots</a> · <a href="https://daryl-peterson.github.io/librenms-maint/gallery.html#mobile">10 mobile views</a> · <a href="screenshots/widgets.png">Dashboard widgets</a> · <a href="screenshots/public.png">Public status page</a></p>
-<h2 id="new-in-v0016">New in v0.0.16</h2>
-<p><a href="releases/v0.0.16.md">Release notes</a> · Customers can browse a <a href="#public-calendar">mobile-friendly public calendar</a> and select a date for published updates. To-Do separates titles from notes, with a read-only detail page. Compact dashboard widgets link directly to notice progress and task details.</p>
-<p>No database migration is required from v0.0.15. The public JSON feed remains at version 1.</p>
 <p><a href="https://github.com/daryl-peterson/librenms-maint/tree/main/releases">Earlier release notes</a> · <a href="https://github.com/daryl-peterson/librenms-maint/releases">GitHub releases</a></p>
+<h2 id="planned-for-the-next-release">Planned for the next release</h2>
+<ul>
+<li>Attach network maps to LibreNMS locations.</li>
+<li>Attach documents to circuit records, such as Letters of Authorization (LOAs), agreements and contracts.</li>
+</ul>
 <h2 id="install-from-packagist">Install from Packagist</h2>
 <p>Use <code>dev-main</code> to track the latest commit on the <code>main</code> branch indexed by <a href="https://packagist.org/packages/daryl-peterson/librenms-maint">Packagist</a>. This includes changes between tagged releases.</p>
 <p>Use a LibreNMS installation with PHP 8.4 or later in the 8.x series, PDO MySQL, and a separate MySQL or MariaDB database for plugin data. You can reuse the shared plugin database used by CSR Alerts and Device Backups.</p>
@@ -145,17 +151,23 @@ li{margin-bottom:8px}
 </tbody>
 </table>
 <ol type="1">
-<li>Follow the provider link beside the page heading and select <strong>+</strong>. Enter the provider name, labeled phone numbers (one per line), support website and private notes. Circuit and power providers have separate lists.</li>
+<li>Select the building icon beside the page heading and select <strong>+</strong>. Enter the provider name, labeled phone numbers, support website and private notes. Circuit and power providers have separate lists.</li>
 <li>Select <strong>+</strong> beside a provider or return to Circuits or Power and select <strong>+</strong>. Enter the circuit or meter ID, choose a provider, select a LibreNMS device and add notes. Each provider’s IDs must be unique. You can leave the device blank until installation.</li>
 <li>A device can have multiple circuits and meters. On Notices and To-Do, use the link icon beside the device for circuits or the lightning bolt for power. The list is filtered to that device, which is preselected when adding a record.</li>
-<li>Select a provider name to see its assignments. Search by ID, hostname, provider, phone or notes. Use the eye icon to view contacts and notes without editing. Use the pencil to edit or reassign a record. The editor shows the selected provider’s phone numbers, website and notes. Tap a recognized number to open your dialer, including in the offline copy. Enter one number per line, for example <code>Support +1 (555) 010-1234 ext. 2</code>. Meter and circuit notes are saved separately. Edit shared contact details on the provider page. Reassign or delete linked records before deleting a provider.</li>
+<li>Select a provider name to see its assignments. Search by ID, hostname, provider, phone or notes. Use the eye icon to view contacts and notes without editing. Use the pencil to edit or reassign a record. The editor shows the selected provider’s phone numbers, website and notes. Tap a recognized number to open your dialer, including in the offline copy. Use <strong>Add phone</strong> for each additional number. Enter a label such as <strong>Support</strong> and a number such as <code>+1 (555) 010-1234 ext. 2</code>. Lists show the selected primary number. Detail pages and exports show all numbers. Meter and circuit notes are saved separately. Edit shared contact details on the provider page. Reassign or delete linked records before deleting a provider.</li>
 </ol>
 <p>Under <strong>Resources → Circuits → Circuit providers</strong>, enter the provider’s ASN as a number, for example <code>64512</code>. On each circuit, enter <strong>Our interface IP</strong> (IPv4 or IPv6, optionally with a prefix such as <code>192.0.2.2/30</code>) and <strong>Gateway</strong> (an address such as <code>192.0.2.1</code>). All three fields are optional.</p>
 <p>Select the eye icon beside a circuit to see the provider ASN and both addresses. Search circuits by ASN, interface IP or gateway. Refresh your private emergency export to include these details.</p>
-<p>Enter <strong>Physical link speed</strong> for the capacity of the port and <strong>Purchased bandwidth</strong> for the contracted service rate. Both are optional and use whole Mbps. For example, enter <code>10000</code> and <code>500</code> for a 10 Gbps port delivering 500 Mbps. Physical speeds range from 100 Mbps to 400 Gbps.</p>
+<p>Select <strong>Physical link speed</strong> for the port capacity and <strong>Purchased bandwidth</strong> for the contracted service rate. For example, select <strong>10 Gbps</strong> and <strong>500 Mbps</strong>. Choose <strong>Custom (Mbps)</strong> for other whole-number rates or <strong>Not specified</strong> to leave a field blank. Physical speeds range from 100 Mbps to 400 Gbps and purchased rates from 1 Mbps to 400 Gbps.</p>
 <p>Under <strong>Circuit providers</strong> or <strong>Power providers</strong>, add the sales representative’s name, direct phone number and email separately from support contacts. Select the eye icon beside a circuit or power meter to see the provider’s sales contact. You can search by sales contact and tap the phone or email links. These details are also included in new private emergency exports.</p>
 <p>These records are for plugin administrators and respect device visibility. Contact details and notes stay out of the public page, customer email and WordPress feed. Do not store credentials in notes.</p>
+<h3 id="device-maintenance-tab">Device Maintenance tab</h3>
+<p>Open a LibreNMS device and select <strong>Maintenance</strong> to see open notices and tasks, circuit and meter assignments, and provider phone numbers. The add buttons prefill the device. The tab requires a LibreNMS version with the device tab registry and access to both the plugin and device.</p>
+<p>In the circuit editor, select a device to load its LibreNMS interfaces. You can also record the circuit type and role, account number, service address, contract expiration and provider ticket. Meter records support the same account, address, expiration and ticket fields. Assign a meter to a location, a device, or both. Location-only meters appear on the Maintenance tab for devices at that location.</p>
+<p>Select a column heading to reverse its sort order. The mobile lists also offer a sort menu. Search remembers your filters, and <strong>Clear</strong> resets them. Set <strong>Primary</strong> beside the phone number you want listed.</p>
+<p>On <strong>Power providers</strong>, select the download icon to export all provider contacts and notes as a private, printable HTML directory.</p>
 <h3 id="circuit-and-power-meter-reports">Circuit and power meter reports</h3>
+<p>Select the <strong>PDF</strong> icon in a circuit or meter row under <strong>Actions</strong> to download a formatted report for that record. The PDF includes the same private information as the HTML report, including provider contacts and notes. Keep downloaded copies private.</p>
 <p>Select <strong>Resources → Circuits → Export all circuits</strong> for every visible circuit, including unassigned circuits, regardless of list filters. For one circuit, open its eye icon and choose <strong>Export circuit</strong>.</p>
 <p>Select <strong>Resources → Power → Export all power meters</strong> for all visible meters, including unassigned meters, regardless of list filters. For one meter, open its eye icon and choose <strong>Export power meter</strong>. Each meter starts on a fresh printed page with its ID, assigned device, provider, phone numbers, website, sales contact, provider notes and meter notes.</p>
 <p>Open the downloaded HTML file offline or use <strong>Print → Save as PDF</strong>. Each circuit starts on a fresh printed page and includes network addresses, physical and purchased speeds, device, provider ASN, support and sales contacts, website, and both sets of private notes. Store these files securely and replace them after changes.</p>

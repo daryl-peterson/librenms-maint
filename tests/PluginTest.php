@@ -1755,6 +1755,139 @@ final class PluginTest extends TestCase
         self::assertSame(404, $this->workflowRequest('event', 'GET', [], 1)->status());
     }
 
+    public function testDeviceMaintenanceTabAndPortPermissions(): void
+    {
+        $this->nativeFixture();
+        DB::statement('CREATE TABLE ports (port_id INTEGER PRIMARY KEY, device_id INTEGER, ifName TEXT, ifDescr TEXT, ifAlias TEXT, deleted INTEGER)');
+        foreach ([31 => 17, 32 => 18, 33 => 17, 34 => 17] as $id => $device) {
+            DB::table('ports')->insert(['port_id' => $id, 'device_id' => $device, 'ifName' => "eth$id", 'deleted' => (int) ($id === 33)]);
+        }
+        $choices = $this->workflowRequest('ports', 'GET', ['device' => 17])->getData(true);
+        self::assertSame([31, 34], array_column($choices, 'id'));
+        $this->workflowRequest('circuit-providers', 'POST', ['action' => 'save', 'name' => 'Metro', 'phones' => 'NOC 555-0111']);
+        $base = ['action' => 'save', 'provider_id' => 1, 'device_id' => 17, 'reference' => 'WAN-1',
+            'account_number' => '00035', 'service_address' => '23 Lake Street', 'provider_ticket' => 'INC-54',
+            'contract_expires' => '2028-09-01', 'circuit_type' => 'Fiber', 'circuit_role' => 'Backup'];
+        foreach ([32, 33, 999] as $invalid) {
+            try {
+                $this->workflowRequest('circuits', 'POST', ['port_id' => $invalid] + $base);
+                self::fail('Accepted an unavailable port');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                self::assertArrayHasKey('port_id', $e->errors());
+            }
+        }
+        $this->workflowRequest('circuits', 'POST', ['port_id' => 31] + $base);
+        $this->workflowRequest('power-providers', 'POST', ['action' => 'save', 'name' => 'Grid Power']);
+        $this->workflowRequest('power', 'POST', ['reference' => 'M-123'] + $base);
+        $this->workflowRequest('items.store', 'POST', ['kind' => 'todo', 'title' => 'Test failover', 'message' => 'Check', 'device_id' => 17]);
+        $tab = \App\View\Components\Device\PageTabs::getTab('maintenance');
+        $device = \App\Models\Device::find(17);
+        self::assertTrue($tab->visible($device));
+        $body = view('maint::device-maintenance', $tab->data($device, request()) + compact('device'))->render();
+        foreach (['Router upgrade', 'Test failover', 'WAN-1', 'M-123', 'eth31', 'Grid Power', 'NOC 555-0111'] as $needle) {
+            self::assertStringContainsString($needle, $body);
+        }
+        foreach (['notice', 'todo'] as $kind) {
+            $form = $this->workflowRequest('items.' . $kind, 'GET', ['add' => 1, 'device' => 17])->render();
+            self::assertStringContainsString('value="17" selected>edge', $form);
+        }
+        foreach (['circuits', 'power'] as $route) {
+            $detail = $this->workflowRequest($route, 'GET', ['view' => 1])->render();
+            $export = $this->workflowRequest('resources.export', 'GET', [$route === 'power' ? 'meter' : 'circuit' => 'all'])->getContent();
+            foreach (['00035', '23 Lake Street', 'INC-54', '2028-09-01'] as $text) {
+                self::assertStringContainsString($text, $detail);
+                self::assertStringContainsString($text, $export);
+            }
+        }
+        self::assertStringContainsString('eth31', $this->workflowRequest('circuits', 'GET', ['edit' => 1])->render());
+        self::assertStringContainsString('eth31', $this->workflowRequest('resources.export')->getContent());
+        self::assertStringNotContainsString('INC-54', $this->workflowRequest('feed')->getContent());
+        $this->restrictedDevice = 17;
+        self::assertFalse($tab->visible($device));
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        $tab->data($device, request());
+    }
+
+    public function testPowerLocationFiltersAndProviderExport(): void
+    {
+        $this->nativeFixture();
+        $this->workflowRequest('power-providers', 'POST', ['action' => 'save', 'name' => 'Local Utility',
+            'phones' => "Outages - 555-0100\nBilling - 555-0101", 'notes' => 'Private utility notes']);
+        $base = ['action' => 'save', 'provider_id' => 1];
+        $this->workflowRequest('power', 'POST', $base + ['reference' => 'Site meter', 'location_id' => 3]);
+        $this->workflowRequest('power', 'POST', $base + ['reference' => 'Device meter', 'device_id' => 17]);
+        $this->workflowRequest('power', 'POST', $base + ['reference' => 'Dual meter', 'device_id' => 18, 'location_id' => 3]);
+
+        $list = $this->workflowRequest('power', 'GET', ['location' => 3, 'sort' => 'location'])->render();
+        self::assertStringContainsString('aria-sort="ascending"', $list);
+        self::assertStringContainsString('direction=desc', $list);
+        self::assertStringContainsString('Main office', $list);
+        self::assertStringContainsString('Site meter', $list);
+        self::assertStringContainsString('Dual meter', $list);
+        self::assertStringNotContainsString('Device meter', $list);
+
+        $device = \App\Models\Device::find(18);
+        $tab = app(\DRP\Maint\DeviceMaintenance::class);
+        $data = $tab->data($device, request());
+        self::assertSame(['Dual meter', 'Site meter'], $data['resources']['power']['records']->pluck('reference')->all());
+
+        self::assertStringContainsString('Main office', $this->workflowRequest('power', 'GET', ['view' => 1])->render());
+        self::assertStringContainsString('Main office', $this->workflowRequest('resources.export', 'GET', ['meter' => 'all'])->getContent());
+        self::assertStringContainsString('power_providers=all', $this->workflowRequest('power-providers')->render());
+        $report = $this->workflowRequest('resources.export', 'GET', ['power_providers' => 'all']);
+        self::assertStringContainsString('attachment;', $report->headers->get('Content-Disposition'));
+        self::assertStringContainsString('no-store', $report->headers->get('Cache-Control'));
+        foreach (['Local Utility', 'Billing - 555-0101', 'Private utility notes'] as $text) {
+            self::assertStringContainsString($text, $report->getContent());
+        }
+        self::assertStringNotContainsString('Site meter', $report->getContent());
+    }
+
+    public function testDirectorySortPaginationAndPrimaryPhone(): void
+    {
+        $this->nativeFixture();
+        $this->workflowRequest('power-providers', 'POST', ['action' => 'save', 'name' => 'Power Co',
+            'phone_rows' => [['label' => 'Billing', 'number' => '555-0101'], ['label' => 'Outage', 'number' => '555-0112']],
+            'primary_phone' => '1']);
+        for ($i = 1; $i <= 26; $i++) {
+            DB::connection('maint')->table('maint_power_meters')->insert(['provider_id' => 1, 'reference' => 'M-' . $i]);
+        }
+        $view = $this->workflowRequest('power', 'GET', ['sort' => 'reference', 'direction' => 'desc']);
+        self::assertSame('M-26', $view->getData()['rows']->first()->reference);
+        self::assertCount(25, $view->getData()['rows']);
+        self::assertStringContainsString('page=2', $view->render());
+        self::assertStringContainsString('Outage - 555-0112', $view->render());
+        self::assertStringNotContainsString('Billing - 555-0101', $view->render());
+        self::assertCount(1, $this->workflowRequest('power', 'GET', ['page' => 2])->getData()['rows']);
+    }
+
+    public function testProviderPhoneRows(): void
+    {
+        $this->nativeFixture();
+        foreach (['power-providers', 'circuit-providers'] as $route) {
+            $save = ['action' => 'save', 'name' => 'Example'];
+            $this->workflowRequest($route, 'POST', $save + ['phones' => "NOC - 800-672-0181\nBilling 555-0101"]);
+            $edit = fn () => $this->workflowRequest($route, 'GET', ['edit' => 1]);
+            $form = $edit()->render();
+            foreach (['value="NOC"', 'value="800-672-0181"', 'value="Billing"', 'value="555-0101"', 'Add phone'] as $text) {
+                self::assertStringContainsString($text, $form);
+            }
+            $update = fn ($rows) => $this->workflowRequest($route, 'POST', $save + [
+                'id' => 1, 'revision' => \DRP\Maint\Workflow::revision($edit()->getData()['row']), 'phone_rows' => $rows,
+            ]);
+            $billing = ['label' => 'Billing', 'number' => '555-0101'];
+            $update([['label' => 'NOC', 'number' => '800-672-0181'], 2 => $billing]);
+            $list = $this->workflowRequest($route)->render();
+            self::assertStringContainsString('NOC - 800-672-0181', $list);
+            self::assertStringNotContainsString('555-0101', $list);
+            self::assertStringContainsString('Billing - 555-0101', $this->workflowRequest($route, 'GET', ['view' => 1])->render());
+            $update([2 => $billing]);
+            self::assertStringContainsString('Billing - 555-0101', $this->workflowRequest($route)->render());
+            $update([['label' => '', 'number' => '']]);
+            self::assertEmpty($edit()->getData()['row']->phones);
+        }
+    }
+
     public function testProviderDirectoryAndCircuitAssignments(): void
     {
         $this->nativeFixture();
@@ -1766,7 +1899,8 @@ final class PluginTest extends TestCase
         $this->workflowRequest('circuit-providers', 'POST', $provider);
         $this->workflowRequest('circuit-providers', 'POST', ['id' => 1, 'revision' => $revision('circuit_providers'), 'name' => 'Transit Inc'] + $provider);
         $list = $this->workflowRequest('circuit-providers')->render();
-        foreach (['Transit Inc', 'NOC 555-0100', 'Billing 555-0101'] as $text) {
+        self::assertStringNotContainsString('Billing 555-0101', $list);
+        foreach (['Transit Inc', 'NOC 555-0100'] as $text) {
             self::assertStringContainsString($text, $list);
         }
         $form = $this->workflowRequest('circuits', 'GET', ['add' => 1, 'provider' => 1, 'device' => 17])->render();
@@ -1827,14 +1961,14 @@ final class PluginTest extends TestCase
         $this->workflowRequest('circuits', 'POST', $data);
         $this->workflowRequest('power', 'POST', $data + ['notes' => 'Panel B']);
         $power = $this->workflowRequest('power', 'GET', ['device' => 17])->render();
-        foreach (['Meter ID', '00123', 'Electric Co', 'Outage 555-0123', 'Office 555-0145', 'edge',
+        foreach (['Meter ID', '00123', 'Electric Co', 'Outage 555-0123', 'edge',
             '/maint/power/providers'] as $text) {
             self::assertStringContainsString($text, $power);
         }
         self::assertStringContainsString('href="tel:5550123">Outage 555-0123</a>', $power);
-        self::assertStringContainsString('href="tel:5550145">Office 555-0145</a>', $power);
+        self::assertStringNotContainsString('Office 555-0145', $power);
         self::assertStringContainsString('data-label="Meter ID"', $power);
-        self::assertStringContainsString('data-label="Phone numbers"', $power);
+        self::assertStringContainsString('data-label="Primary phone"', $power);
         self::assertStringNotContainsString('Fiber Co', $power);
         $circuits = $this->workflowRequest('circuits')->render();
         self::assertStringContainsString('/maint/circuits/providers', $circuits);
@@ -1988,10 +2122,17 @@ final class PluginTest extends TestCase
         }
         self::assertStringContainsString('400 Gbps', $other);
         self::assertStringContainsString('2.5 Gbps', $other);
-        self::assertStringContainsString('value="10000"', $edit);
+        self::assertStringContainsString('value="10000" selected>10 Gbps', $edit);
+        self::assertStringContainsString('value="500" selected>500 Mbps', $edit);
+        self::assertSame(2, substr_count($edit, 'Custom (Mbps)'));
+        $this->workflowRequest('circuits', 'POST', $base + ['reference' => 'Custom', 'link_speed_mbps' => 1250, 'purchased_mbps' => 375]);
+        $custom = $this->workflowRequest('circuits', 'GET', ['edit' => 3])->render();
+        self::assertSame(2, substr_count($custom, 'value="custom" selected'));
+        self::assertStringContainsString('value="1250" required', $custom);
+        self::assertStringContainsString('value="375" required', $custom);
         self::assertStringNotContainsString('sales@example.org', $this->workflowRequest('feed')->getContent());
         self::assertStringContainsString('sales_email', $this->workflowRequest('power-providers', 'GET', ['add' => 1])->render());
-        self::assertCount(2, $this->workflowRequest('circuits', 'GET', ['search' => 'Casey'])->getData()['rows']);
+        self::assertCount(3, $this->workflowRequest('circuits', 'GET', ['search' => 'Casey'])->getData()['rows']);
         foreach (['link_speed_mbps' => 99, 'purchased_mbps' => 400001, 'sales_email' => 'invalid'] as $key => $value) {
             try {
                 $this->workflowRequest($key === 'sales_email' ? 'circuit-providers' : 'circuits', 'POST',
@@ -2000,6 +2141,37 @@ final class PluginTest extends TestCase
             } catch (\Illuminate\Validation\ValidationException $error) {
                 self::assertArrayHasKey($key, $error->errors());
             }
+        }
+    }
+
+    public function testResourceRowPdfDownloadsOnlyOneVisibleAssignment(): void
+    {
+        $this->nativeFixture();
+        foreach (['circuit' => 'circuits', 'meter' => 'power'] as $key => $route) {
+            $providers = $key === 'meter' ? 'power-providers' : 'circuit-providers';
+            $this->workflowRequest($providers, 'POST', ['action' => 'save', 'name' => 'Sample Service']);
+            foreach ([17, 18] as $device) {
+                $this->workflowRequest($route, 'POST', ['action' => 'save', 'provider_id' => 1,
+                    'reference' => 'Example ' . $device, 'device_id' => $device]);
+            }
+            $this->restrictedDevice = 18;
+            $list = $this->workflowRequest($route)->render();
+            self::assertStringContainsString($key . '=1&amp;format=pdf', $list);
+            self::assertStringNotContainsString($key . '=2&amp;format=pdf', $list);
+            $pdf = $this->workflowRequest('resources.export', 'GET', [$key => '1', 'format' => 'pdf']);
+            self::assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+            self::assertStringContainsString('.pdf"', $pdf->headers->get('Content-Disposition'));
+            self::assertStringContainsString('no-store', $pdf->headers->get('Cache-Control'));
+            self::assertStringStartsWith('%PDF-', $pdf->getContent());
+            foreach (['2', 'all'] as $denied) {
+                try {
+                    $this->workflowRequest('resources.export', 'GET', [$key => $denied, 'format' => 'pdf']);
+                    self::fail('PDF request must be for one visible record');
+                } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+                    $this->addToAssertionCount(1);
+                }
+            }
+            $this->restrictedDevice = null;
         }
     }
 
@@ -2077,6 +2249,12 @@ final class PluginTest extends TestCase
     {
         MaintenanceDatabase::upgrade();
         $db = DB::connection('maint');
+        $locations = '2027_01_02_000002_add_power_locations';
+        (require MaintenanceDatabase::PATH . '/' . $locations . '.php')->down();
+        $db->table('maint_migrations')->where('migration', $locations)->delete();
+        $resources = '2027_01_02_000001_add_resource_details';
+        (require MaintenanceDatabase::PATH . '/' . $resources . '.php')->down();
+        $db->table('maint_migrations')->where('migration', $resources)->delete();
         $sales = '2027_01_01_000006_add_power_provider_sales';
         (require MaintenanceDatabase::PATH . '/' . $sales . '.php')->down();
         $db->table('maint_migrations')->where('migration', $sales)->delete();
@@ -2356,7 +2534,7 @@ final class PluginTest extends TestCase
         $router = $this->app['router'];
         $routes = $router->getRoutes()->getRoutesByName();
         $names = array_filter(array_keys($routes), fn ($name) => str_starts_with($name, 'maint.')
-            || str_starts_with($name, 'widget.maint-'));
+            || $name === 'device.maintenance' || str_starts_with($name, 'widget.maint-'));
         self::assertContains('maint.items.preview', $names);
         self::assertContains('maint.appearance', $names);
         self::assertContains('maint.feed', $names);

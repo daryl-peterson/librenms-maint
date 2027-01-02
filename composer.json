@@ -11,7 +11,8 @@
     ],
     "require": {
         "php": "^8.4",
-        "librenms/plugin-interfaces": "^1.0"
+        "librenms/plugin-interfaces": "^1.0",
+        "dompdf/dompdf": "^3.1"
     },
     "autoload": {
         "psr-4": {
